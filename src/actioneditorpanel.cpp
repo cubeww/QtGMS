@@ -11,6 +11,7 @@
 #include <QMenu>
 #include <QMimeData>
 #include <QShortcut>
+#include <QScopedValueRollback>
 #include <QUndoStack>
 #include <QVBoxLayout>
 
@@ -137,18 +138,29 @@ QDomElement ActionEditorPanel::editActionValues(QDomElement action, const Librar
 {
     if (ActionXml::text(action, QStringLiteral("kind")).toInt() == 7 || (definition && definition->interfaceKind == 5)) {
         CodeActionEditorWindow editor(action, *m_project, m_contextName + QStringLiteral("_%1").arg(row + 1), this);
+        QScopedValueRollback<CodeActionEditorWindow *> active(m_codeEditor, &editor);
+        QScopedValueRollback<int> editingRow(m_editingRow, row);
         editor.setCommitHandler([apply](QDomElement, QDomElement edited) { apply(edited); return true; });
-        connect(&editor, &CodeSnippetEditorWindow::saveProjectRequested, this, [this, &editor, apply] {
-            // An unchanged new action still needs inserting before saving.
-            apply(editor.action());
-            emit saveProjectRequested();
-        });
         if (offset >= 0 && argument == 0) editor.selectRange(offset, length);
-        return editor.exec() ? editor.action() : QDomElement();
+        editor.exec(); // The commit handler applies the action on Save, Run or OK.
+        return QDomElement();
     }
     ActionEditorDialog dialog(action, definition, *m_project, this);
     if (offset >= 0) dialog.selectArgument(argument, offset, length);
     return dialog.exec() == QDialog::Accepted ? dialog.action() : QDomElement();
+}
+QDomElement ActionEditorPanel::editingActions() const
+{
+    if (!m_codeEditor) return m_xml.documentElement();
+    auto xml = m_xml.cloneNode(true).toDocument();
+    auto event = xml.documentElement();
+    const auto actions = ActionXml::elements(event, QStringLiteral("action"));
+    const auto original = actions.value(m_editingRow);
+    const auto edited = xml.importNode(m_codeEditor->action(), true);
+    if (original.isNull()) event.appendChild(edited);
+    else if (m_codeEditor->isPendingInsertion()) event.insertBefore(edited, original);
+    else event.replaceChild(edited, original);
+    return event;
 }
 void ActionEditorPanel::deleteActions()
 {

@@ -4,6 +4,7 @@
 #include <QMainWindow>
 
 class QMenuBar;
+class CodeEditorPanel;
 class WindowTitleBar;
 
 class EditorWindow : public QMainWindow
@@ -13,6 +14,7 @@ public:
     explicit EditorWindow(QWidget *parent = nullptr);
 signals:
     void resourceNameActivated(const QString &name);
+    void codeEditorCreated(CodeEditorPanel *panel);
 
 protected:
     QMenuBar *editorMenuBar() const;

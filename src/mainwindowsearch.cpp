@@ -1,8 +1,11 @@
 #include "mainwindow.h"
 #include "scriptsearchwindow.h"
 #include "actionxml.h"
+#include "codeactioneditorwindow.h"
+#include "codeeditor.h"
 #include "codeeditorpanel.h"
 #include "editorstandarddialogs.h"
+#include "extensionpropertieswindow.h"
 #include "macrodocument.h"
 #include "macroeditorwindow.h"
 #include "objectdocument.h"
@@ -109,7 +112,8 @@ static QVector<ScriptSearchSource> resourceSearchSources(Project &project, Resou
         TimelineDocument file;
         auto *document = editor ? editor->findChild<TimelineDocument *>() : nullptr;
         if (!document) { if (!file.load(path, error)) return sources; document = &file; }
-        auto xml = document->xml();
+        auto *timeline = qobject_cast<TimelinePropertiesWindow *>(editor);
+        auto xml = timeline ? timeline->editingXml() : document->xml();
         source.scope = ScriptSearchScope::Timeline;
         for (const auto &moment : TimelineDocument::moments(xml)) {
             source.step = ActionXml::text(moment, QStringLiteral("step")).toInt();
@@ -123,14 +127,38 @@ static QVector<ScriptSearchSource> resourceSearchSources(Project &project, Resou
         if (!document) { if (!file.load(path, error)) return sources; document = &file; }
         source.scope = ScriptSearchScope::Room;
         source.description = QObject::tr("room \"%1\", creation code").arg(name);
-        appendSearchSource(sources, source, ActionXml::text(document->settings().documentElement(), QStringLiteral("code")), QStringLiteral("room"));
+        auto *room = qobject_cast<RoomPropertiesWindow *>(editor);
+        auto *draft = room ? room->codeEditor(QString()) : nullptr;
+        appendSearchSource(sources, source, draft ? draft->code() : ActionXml::text(document->settings().documentElement(), QStringLiteral("code")), QStringLiteral("room"));
         source.scope = ScriptSearchScope::Instance;
         for (const auto &entity : document->entities()) {
             if (entity.tile) continue;
             source.instanceId = entity.id;
             source.description = QObject::tr("room \"%1\", instance \"%2\" (%3), creation code")
                 .arg(name, entity.id.mid(2), entity.xml.attribute(QStringLiteral("objName")));
-            appendSearchSource(sources, source, entity.xml.attribute(QStringLiteral("code")), entity.id);
+            draft = room ? room->codeEditor(entity.id) : nullptr;
+            appendSearchSource(sources, source, draft ? draft->code() : entity.xml.attribute(QStringLiteral("code")), entity.id);
+        }
+    } else if (type == ResourceType::Extension) {
+        ExtensionDocument file;
+        auto *document = editor ? editor->findChild<ExtensionDocument *>() : nullptr;
+        if (!document) { if (!file.load(path, error)) return sources; document = &file; }
+        auto *extension = qobject_cast<ExtensionPropertiesWindow *>(editor);
+        const auto files = document->state().xml.documentElement().firstChildElement(QStringLiteral("files"));
+        source.scope = ScriptSearchScope::Extension;
+        for (const auto &entry : ActionXml::elements(files, QStringLiteral("file"))) {
+            if (ActionXml::text(entry, QStringLiteral("kind")).toInt() != 2) continue;
+            source.extensionFile = ActionXml::text(entry, QStringLiteral("filename"));
+            auto *draft = extension ? extension->codeEditor(source.extensionFile) : nullptr;
+            QString code, fileError;
+            if (draft) code = draft->code();
+            else if (!document->readCode(source.extensionFile, code, fileError)) {
+                if (!error.isEmpty()) error += QLatin1Char('\n');
+                error += fileError;
+                continue;
+            }
+            source.description = name + QLatin1Char('/') + source.extensionFile;
+            appendSearchSource(sources, source, code, source.extensionFile);
         }
     } else if (type == ResourceType::Macro) {
         MacroDocument file(&project);
@@ -197,7 +225,13 @@ bool MainWindow::collectFontCharacters(QString &characters, QString &error)
 void MainWindow::searchScripts()
 {
     if (!m_project.isOpen()) return;
-    ScriptSearchDialog dialog(m_scriptSearchOptions, this);
+    auto initial = m_scriptSearchOptions;
+    if (auto *code = qobject_cast<CodeEditor *>(QApplication::focusWidget())) {
+        const QString selection = code->textCursor().selectedText();
+        if (!selection.isEmpty() && !selection.contains(QChar::ParagraphSeparator)) initial.text = selection;
+    }
+    QWidget *parent = projectDialogParent();
+    ScriptSearchDialog dialog(initial, parent);
     if (dialog.exec() != QDialog::Accepted) return;
     m_scriptSearchOptions = dialog.options();
     const auto options = m_scriptSearchOptions;
@@ -219,18 +253,20 @@ void MainWindow::searchScripts()
             if (!error.isEmpty()) warnings.append(path + QStringLiteral(": ") + error);
         }
     }
-    const ResourceType types[] = {ResourceType::Shader, ResourceType::Script, ResourceType::Object,
-                                  ResourceType::Room, ResourceType::Timeline};
-    const ScriptSearchScope sourceScopes[] = {ScriptSearchScope::Shader, ScriptSearchScope::Script,
-        ScriptSearchScope::Object, ScriptSearchScope::Room, ScriptSearchScope::Timeline};
-    for (int i = 0; i < 5; ++i) {
-        quint32 mask = 1u << int(sourceScopes[i]);
-        if (types[i] == ResourceType::Room) mask |= 1u << int(ScriptSearchScope::Instance);
+    struct SearchGroup { ResourceType type; ScriptSearchScope scope; };
+    const SearchGroup groups[] = {
+        {ResourceType::Shader, ScriptSearchScope::Shader}, {ResourceType::Script, ScriptSearchScope::Script},
+        {ResourceType::Object, ScriptSearchScope::Object}, {ResourceType::Room, ScriptSearchScope::Room},
+        {ResourceType::Timeline, ScriptSearchScope::Timeline}, {ResourceType::Extension, ScriptSearchScope::Extension}
+    };
+    for (const auto &group : groups) {
+        quint32 mask = 1u << int(group.scope);
+        if (group.type == ResourceType::Room) mask |= 1u << int(ScriptSearchScope::Instance);
         if (!(options.scopes & mask)) continue;
-        for (const auto &resource : ActionXml::resourceList(m_project, types[i])) {
+        for (const auto &resource : ActionXml::resourceList(m_project, group.type)) {
             QString error;
-            sources += resourceSearchSources(m_project, types[i], resource.filePath, resource.name,
-                searchResourceEditor(m_resourceEditors, types[i], resource.filePath), error);
+            sources += resourceSearchSources(m_project, group.type, resource.filePath, resource.name,
+                searchResourceEditor(m_resourceEditors, group.type, resource.filePath), error);
             if (!error.isEmpty()) warnings.append(resource.name + QStringLiteral(": ") + error);
         }
     }
@@ -238,7 +274,7 @@ void MainWindow::searchScripts()
     QVector<ScriptSearchMatch> matches;
     // Yield between batches through a local modal event loop. Editor interaction
     // remains blocked while snapshots are searched; Cancel discards partial results.
-    QProgressDialog progress(tr("Searching scripts..."), tr("Cancel"), 0, qMax(1, sources.size()), this);
+    QProgressDialog progress(tr("Searching scripts..."), tr("Cancel"), 0, qMax(1, sources.size()), parent);
     progress.setWindowModality(Qt::ApplicationModal);
     progress.setMinimumDuration(250);
     progress.setAutoClose(false);
@@ -259,7 +295,7 @@ void MainWindow::searchScripts()
     const bool completed = progress.exec() == QDialog::Accepted;
     timer.stop();
     if (!completed) return;
-    auto *window = new ScriptSearchWindow(options.text, matches, warnings, this);
+    auto *window = new ScriptSearchWindow(options.text, matches, warnings, parent);
     connect(window, &ScriptSearchWindow::matchActivated, this, [this, window, projectPath](const ScriptSearchMatch &match) {
         if (projectPath != m_project.filePath()) {
             EditorMessageBox::information(window, tr("Search Results"), tr("The active project has changed. Search again in the current project."));
@@ -274,8 +310,8 @@ void MainWindow::openSearchMatch(const ScriptSearchMatch &match)
 {
     const auto &source = match.source;
     QString error;
-    const auto current = resourceSearchSources(m_project, source.type, source.path, source.name,
-        searchResourceEditor(m_resourceEditors, source.type, source.path), error);
+    auto *owner = searchResourceEditor(m_resourceEditors, source.type, source.path);
+    const auto current = resourceSearchSources(m_project, source.type, source.path, source.name, owner, error);
     ScriptSearchSource target;
     bool found = false;
     for (const auto &candidate : current) {
@@ -286,8 +322,24 @@ void MainWindow::openSearchMatch(const ScriptSearchMatch &match)
         }
     }
     if (!found) {
-        EditorMessageBox::information(this, tr("Search Results"), error.isEmpty()
+        EditorMessageBox::information(projectDialogParent(), tr("Search Results"), error.isEmpty()
             ? tr("This source has changed or was removed. Search again to update the results.") : error);
+        return;
+    }
+    if (auto *modal = qobject_cast<CodeSnippetEditorWindow *>(QApplication::activeModalWidget())) {
+        CodeSnippetEditorWindow *draft = nullptr;
+        if (auto *extension = qobject_cast<ExtensionPropertiesWindow *>(owner)) draft = extension->codeEditor(target.extensionFile);
+        if (auto *room = qobject_cast<RoomPropertiesWindow *>(owner)) draft = room->codeEditor(target.instanceId);
+        if (auto *timeline = qobject_cast<TimelinePropertiesWindow *>(owner))
+            if (target.argumentIndex == 0) draft = timeline->codeEditor(target.step, target.actionIndex);
+        if (draft == modal) {
+            draft->raise();
+            draft->activateWindow();
+            draft->selectRange(match.offset, match.length);
+        } else if (modal->close()) {
+            // Finish the editing transaction before navigating to another resource.
+            QTimer::singleShot(0, this, [this, match] { openSearchMatch(match); });
+        }
         return;
     }
     openResource(source.type, source.path);
@@ -303,6 +355,8 @@ void MainWindow::openSearchMatch(const ScriptSearchMatch &match)
         timeline->showAction(target.step, target.actionIndex, match.offset, match.length, target.argumentIndex);
     } else if (auto *room = qobject_cast<RoomPropertiesWindow *>(editor)) {
         room->showCode(target.instanceId, match.offset, match.length);
+    } else if (auto *extension = qobject_cast<ExtensionPropertiesWindow *>(editor)) {
+        extension->showCode(target.extensionFile, match.offset, match.length);
     } else if (auto *macro = qobject_cast<MacroEditorWindow *>(editor)) {
         macro->selectMacro(target.macroName, target.macroColumn);
     }

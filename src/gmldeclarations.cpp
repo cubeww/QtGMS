@@ -1,5 +1,6 @@
 #include "gmldeclarations.h"
 #include <QRegularExpression>
+#include <QStringList>
 #include <QVector>
 
 struct DeclarationToken
@@ -9,7 +10,7 @@ struct DeclarationToken
     bool identifier;
 };
 
-GmlDeclarations GmlDeclarations::fromCode(const QString &source)
+static QVector<DeclarationToken> declarationTokens(const QString &source)
 {
     QVector<DeclarationToken> tokens;
     // GML 1.4 permits multiline quoted strings and has no backslash escapes.
@@ -37,6 +38,49 @@ GmlDeclarations GmlDeclarations::fromCode(const QString &source)
             while (i < source.size() && (source.at(i).isLetterOrNumber() || source.at(i) == QLatin1Char('_'))) ++i;
         tokens.append({source.mid(start, i - start), start, identifier});
     }
+    return tokens;
+}
+
+QString GmlDeclarations::scriptParameters(const QString &source)
+{
+    // A GMS help comment may include a return type or description after the signature.
+    static const QRegularExpression Header(QStringLiteral("^\\s*///[ \\t]*(?:[A-Za-z_][A-Za-z_0-9]*[ \\t]*)?(\\([^\\r\\n)]*\\))"));
+    const auto header = Header.match(source);
+    if (header.hasMatch()) return header.captured(1);
+
+    const auto tokens = declarationTokens(source);
+    int count = 0;
+    bool variadic = false;
+    for (int i = 0; i < tokens.size(); ++i) {
+        const QString &name = tokens.at(i).text;
+        if (!name.startsWith(QLatin1String("argument"))) continue;
+        if (name == QLatin1String("argument_count")) {
+            variadic = true;
+            continue;
+        }
+        const bool indexed = name == QLatin1String("argument");
+        QString index = name.mid(8);
+        if (indexed) {
+            if (i + 1 >= tokens.size() || tokens.at(i + 1).text != QLatin1String("[")) continue;
+            if (i + 3 < tokens.size() && tokens.at(i + 3).text == QLatin1String("]"))
+                index = tokens.at(i + 2).text;
+        }
+        bool numeric;
+        const uint position = index.toUInt(&numeric);
+        if (numeric && position < 16 && (indexed || index == QString::number(position)))
+            count = qMax(count, int(position) + 1);
+        else if (indexed)
+            variadic = true;
+    }
+    QStringList parameters;
+    for (int i = 0; i < count; ++i) parameters.append(QStringLiteral("argument%1").arg(i));
+    if (variadic) parameters.append(QStringLiteral("..."));
+    return QLatin1Char('(') + parameters.join(QStringLiteral(", ")) + QLatin1Char(')');
+}
+
+GmlDeclarations GmlDeclarations::fromCode(const QString &source)
+{
+    const auto tokens = declarationTokens(source);
     GmlDeclarations result;
     static const QRegularExpression Macro(QStringLiteral("^#[ \\t]*macro[ \\t]+([A-Za-z_][A-Za-z_0-9]*)\\b"));
     for (int i = 0; i < tokens.size(); ++i) {

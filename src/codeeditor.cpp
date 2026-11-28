@@ -75,11 +75,20 @@ void CodeEditor::setCodePixelSize(int size)
     setTabStopWidth(fontMetrics().width(QLatin1Char(' ')) * m_indentSize); updateGutter();
 }
 int CodeEditor::lineNumberWidth() const
-{ return m_options.lineNumbers ? 12 + fontMetrics().width(QLatin1Char('9')) * qMax(2, QString::number(blockCount()).size()) : 0; }
+{
+    if (!m_options.lineNumbers) return m_syntaxErrorLine ? fontMetrics().height() : 0;
+    return fontMetrics().height() + 5 + fontMetrics().width(QLatin1Char('9')) * qMax(2, QString::number(blockCount()).size());
+}
+void CodeEditor::setSyntaxErrorLine(int line)
+{
+    if (line == m_syntaxErrorLine) return;
+    m_syntaxErrorLine = line;
+    updateGutter();
+}
 void CodeEditor::updateGutter()
 {
     const int width = lineNumberWidth(); setViewportMargins(width, 0, 0, 0);
-    m_lineNumbers->setVisible(m_options.lineNumbers);
+    m_lineNumbers->setVisible(width > 0);
     const QRect content = contentsRect(); m_lineNumbers->setGeometry(content.left(), content.top(), width, content.height());
     m_lineNumbers->update();
 }
@@ -195,8 +204,19 @@ void CodeEditor::paintLineNumbers(QPaintEvent *event)
         if (top > event->rect().bottom()) break;
         if (block.isVisible() && top + height >= event->rect().top()) {
             painter.setPen(block.blockNumber() == textCursor().blockNumber() ? CodeEditorColors::SelectedLineNumber : CodeEditorColors::LineNumber);
-            painter.drawText(0, top, m_lineNumbers->width() - 5, fontMetrics().height(),
-                             Qt::AlignRight | Qt::AlignTop, QString::number(block.blockNumber() + 1));
+            if (m_options.lineNumbers)
+                painter.drawText(0, top, m_lineNumbers->width() - 5, fontMetrics().height(),
+                                 Qt::AlignRight | Qt::AlignTop, QString::number(block.blockNumber() + 1));
+            if (block.blockNumber() + 1 == m_syntaxErrorLine) {
+                const int size = fontMetrics().height();
+                const QRect marker(0, top, size, size);
+                painter.setRenderHint(QPainter::Antialiasing);
+                painter.setPen(Qt::NoPen);
+                painter.setBrush(QColor(179, 48, 48));
+                painter.drawEllipse(marker.adjusted(1, 1, -1, -1));
+                painter.setPen(Qt::white);
+                painter.drawText(marker, Qt::AlignCenter, QStringLiteral("!"));
+            }
         }
         block = block.next();
     }

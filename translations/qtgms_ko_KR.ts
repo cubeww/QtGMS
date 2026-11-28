@@ -457,6 +457,18 @@
     <context>
         <name>CodeEditorPanel</name>
         <message>
+            <source>Check syntax while typing</source>
+            <translation>입력 중 구문 검사</translation>
+        </message>
+        <message>
+            <source>Expected a #define function section</source>
+            <translation>#define 함수 정의가 필요합니다</translation>
+        </message>
+        <message>
+            <source>Line %1: %2</source>
+            <translation>%1행: %2</translation>
+        </message>
+        <message>
             <source>Code Snippets</source>
             <translation>코드 조각</translation>
         </message>
@@ -605,10 +617,6 @@
         <message>
             <source>Print (not implemented)</source>
             <translation>인쇄(미구현)</translation>
-        </message>
-        <message>
-            <source>Syntax checking (not implemented)</source>
-            <translation>구문 검사(미구현)</translation>
         </message>
         <message>
             <source>Code completion (Ctrl+Space)</source>
@@ -1838,6 +1846,57 @@ The font texture could not be restored: %1
         <message>
             <source>Save changes to %1?</source>
             <translation>%1의 변경 사항을 저장하시겠습니까?</translation>
+        </message>
+    </context>
+    <context>
+        <name>GmlParser</name>
+        <message>
+            <source>Unterminated string</source>
+            <translation>문자열을 닫는 따옴표가 없습니다</translation>
+        </message>
+        <message>
+            <source>Recursive macro: %1</source>
+            <translation>매크로 %1이 재귀적으로 확장됩니다</translation>
+        </message>
+        <message>
+            <source>Expected '%1', found '%2'</source>
+            <translation>'%1'이 필요하지만 '%2'이(가) 있습니다</translation>
+        </message>
+        <message>
+            <source>Expression nesting is too deep</source>
+            <translation>표현식이 너무 깊게 중첩되어 있습니다</translation>
+        </message>
+        <message>
+            <source>Expected expression, found '%1'</source>
+            <translation>표현식이 필요하지만 '%1'이(가) 있습니다</translation>
+        </message>
+        <message>
+            <source>GMS 1.4 requires a function name</source>
+            <translation>GMS 1.4에서는 함수 이름이 필요합니다</translation>
+        </message>
+        <message>
+            <source>Expected member name</source>
+            <translation>멤버 이름이 필요합니다</translation>
+        </message>
+        <message>
+            <source>Expected variable name</source>
+            <translation>변수 이름이 필요합니다</translation>
+        </message>
+        <message>
+            <source>Expected assignment or function call</source>
+            <translation>대입문이나 함수 호출이 필요합니다</translation>
+        </message>
+        <message>
+            <source>Statement nesting is too deep</source>
+            <translation>문이 너무 깊게 중첩되어 있습니다</translation>
+        </message>
+        <message>
+            <source>Expected enum name</source>
+            <translation>열거형 이름이 필요합니다</translation>
+        </message>
+        <message>
+            <source>Expected enum member</source>
+            <translation>열거형 멤버가 필요합니다</translation>
         </message>
     </context>
     <context>
@@ -3523,9 +3582,9 @@ References will be cleared and matching room instances or tiles removed. Open ed
             <translation>QtGMS 정보</translation>
         </message>
         <message>
-            <source>QtGMS 0.2.3
+            <source>QtGMS %1
 A GameMaker Studio-style editor.</source>
-            <translation>QtGMS 0.2.3
+            <translation>QtGMS %1
 GameMaker Studio 스타일 편집기.</translation>
         </message>
         <message>
@@ -7697,10 +7756,6 @@ layers</source>
             <translation>인쇄(미구현)</translation>
         </message>
         <message>
-            <source>Syntax checking (not implemented)</source>
-            <translation>구문 검사(미구현)</translation>
-        </message>
-        <message>
             <source>Code completion (Ctrl+Space)</source>
             <translation>코드 완성(Ctrl+Space)</translation>
         </message>
@@ -7751,6 +7806,10 @@ layers</source>
     </context>
     <context>
         <name>ScriptSearchDialog</name>
+        <message>
+            <source>Extension GML</source>
+            <translation>확장 GML</translation>
+        </message>
         <message>
             <source>Search in Scripts</source>
             <translation>스크립트에서 검색</translation>

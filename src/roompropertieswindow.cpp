@@ -15,6 +15,7 @@
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QSignalBlocker>
+#include <QScopedValueRollback>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -463,8 +464,9 @@ void RoomPropertiesWindow::showCode(const QString &id, int offset, int length)
     if (!id.isEmpty() && entity.xml.attribute(QStringLiteral("locked")).toInt() && offset < 0) return;
     const QString title = id.isEmpty() ? tr("Room Creation Code: %1").arg(m_document->name()) : tr("Instance Creation Code: %1").arg(id.mid(2));
     const QString source = id.isEmpty() ? value(RoomPropertyScope::Room, QStringLiteral("code")) : entity.xml.attribute(QStringLiteral("code"));
-    CodeSnippetEditorWindow editor(title, tr("creation code"), source, id.isEmpty() ? m_document->name() : id.mid(2), this);
-    editor.setResources(*m_project);
+    CodeSnippetEditorWindow editor(title, tr("creation code"), source, id.isEmpty() ? m_document->name() : id.mid(2), *m_project, this);
+    QScopedValueRollback<CodeSnippetEditorWindow *> active(m_codeEditor, &editor);
+    QScopedValueRollback<QString> editingInstance(m_editingInstance, id);
     if (offset >= 0) editor.selectRange(offset, length);
     const bool locked = !id.isEmpty() && entity.xml.attribute(QStringLiteral("locked")).toInt();
     editor.setReadOnly(locked);
@@ -478,7 +480,6 @@ void RoomPropertiesWindow::showCode(const QString &id, int offset, int length)
         }
         return true;
     });
-    connect(&editor, &CodeSnippetEditorWindow::saveProjectRequested, this, &RoomPropertiesWindow::saveProjectRequested);
     editor.exec();
 }
 QString RoomPropertiesWindow::filePath() const { return m_document->filePath(); }

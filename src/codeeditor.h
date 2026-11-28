@@ -17,6 +17,7 @@ public:
     explicit CodeEditor(QWidget *parent = nullptr);
     int lineNumberWidth() const;
     void paintLineNumbers(QPaintEvent *event);
+    void setSyntaxErrorLine(int line);
     void indentSelection(bool unindent = false);
     void toggleLineComment(const QString &prefix);
     void setSearchHighlights(const QList<QTextEdit::ExtraSelection> &selections);
@@ -56,6 +57,7 @@ private:
     bool deleteIndent();
     void editLines(bool down, bool duplicate);
     QWidget *m_lineNumbers;
+    int m_syntaxErrorLine = 0;
     QList<QTextEdit::ExtraSelection> m_searchHighlights;
     int m_indentSize;
     CodeEditorOptions m_options;

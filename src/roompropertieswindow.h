@@ -7,6 +7,7 @@
 #include <functional>
 class RoomDocument;
 class RoomCanvas;
+class CodeSnippetEditorWindow;
 class QDoubleSpinBox;
 class QCheckBox;
 class QPushButton;
@@ -28,6 +29,7 @@ public:
     void updateResources();
     void selectPlacementObject(const QString &name);
     void showCode(const QString &id, int offset, int length);
+    CodeSnippetEditorWindow *codeEditor(const QString &id) const { return m_editingInstance == id ? m_codeEditor : nullptr; }
 signals:
     void openResourceRequested(ResourceType type, const QString &path);
 protected:
@@ -58,6 +60,8 @@ private:
     void editTileProperties(const QString &id);
     void changeLock(bool locked);
     RoomDocument *m_document;
+    QString m_editingInstance;
+    CodeSnippetEditorWindow *m_codeEditor = nullptr;
     Project *m_project;
     QSharedPointer<RoomAssets> m_assets;
     RoomCanvas *m_canvas;

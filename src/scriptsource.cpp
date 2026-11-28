@@ -31,26 +31,37 @@ bool ScriptSource::hasDefinitions(const QString &source)
     return source.startsWith(QStringLiteral("#define"));
 }
 
-QVector<ScriptSection> ScriptSource::sections(const QString &source, const QString &resourceName)
+static QVector<ScriptSection> splitDefinitions(const QString &source, const QRegularExpression &definition)
 {
     QVector<ScriptSection> result;
-    if (hasDefinitions(source)) {
-        static const QRegularExpression definition(QStringLiteral("^[\\t ]*#define[\\t ]+([^\\s]+)[^\\r\\n]*(?:\\r?\\n|$)"),
-                                                   QRegularExpression::MultilineOption);
-        auto matches = definition.globalMatch(source);
-        int previousEnd = 0;
-        while (matches.hasNext()) {
-            const auto match = matches.next();
-            if (!result.isEmpty()) result.last().code = source.mid(previousEnd, match.capturedStart() - previousEnd);
-            ScriptSection section;
-            section.name = match.captured(1);
-            section.headerOffset = match.capturedStart();
-            section.offset = match.capturedEnd();
-            result.append(section);
-            previousEnd = match.capturedEnd();
-        }
-        if (!result.isEmpty()) result.last().code = source.mid(previousEnd);
+    auto matches = definition.globalMatch(source);
+    while (matches.hasNext()) {
+        const auto match = matches.next();
+        if (!result.isEmpty())
+            result.last().code = source.mid(result.last().offset, match.capturedStart() - result.last().offset);
+        ScriptSection section;
+        section.name = match.captured(1);
+        section.headerOffset = match.capturedStart();
+        section.offset = match.capturedEnd();
+        result.append(section);
     }
+    if (!result.isEmpty()) result.last().code = source.mid(result.last().offset);
+    return result;
+}
+
+QVector<ScriptSection> ScriptSource::extensionSections(const QString &source)
+{
+    static const QRegularExpression Definition(QStringLiteral("^\\s*#define\\s+([A-Za-z_][A-Za-z0-9_]*)[^\\r\\n]*"),
+                                               QRegularExpression::MultilineOption);
+    return splitDefinitions(source, Definition);
+}
+
+QVector<ScriptSection> ScriptSource::sections(const QString &source, const QString &resourceName)
+{
+    static const QRegularExpression Definition(QStringLiteral("^[\\t ]*#define[\\t ]+([^\\s]+)[^\\r\\n]*(?:\\r?\\n|$)"),
+                                               QRegularExpression::MultilineOption);
+    QVector<ScriptSection> result;
+    if (hasDefinitions(source)) result = splitDefinitions(source, Definition);
     if (result.isEmpty()) {
         ScriptSection section;
         section.name = resourceName;

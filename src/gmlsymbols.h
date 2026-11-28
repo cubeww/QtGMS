@@ -21,6 +21,7 @@ public:
     void watchScript(TextFileDocument *document);
     QVector<CodeCompletionItem> scriptItems(const QString &name, const QString &path);
     QSet<QString> scriptConstants(const QString &path);
+    QHash<QString, QString> syntaxMacros(const Project &project, int configuration);
     QSet<QString> keywords;
     QSet<QString> constants;
     QSet<QString> variables;
@@ -30,16 +31,20 @@ signals:
     void scriptSignaturesChanged();
 private:
     GmlSymbols();
-    QString scriptSource(const QString &path);
-    struct ScriptHeader {
+    struct ScriptInfo {
+        QVector<QPair<QString, QString>> signatures;
+        QSet<QString> constants;
+        QHash<QString, QString> macros;
+    };
+    static ScriptInfo readScript(const QString &source);
+    const ScriptInfo &scriptInfo(const QString &path);
+    struct CachedScript {
         QDateTime modified;
         qint64 size = -1;
-        QString text;
-        QString declarationSource;
-        QSet<QString> constantNames;
+        ScriptInfo info;
     };
-    QHash<QString, ScriptHeader> m_scriptHeaders;
-    QHash<TextFileDocument *, QString> m_openScripts;
+    QHash<QString, CachedScript> m_cachedScripts;
+    QHash<TextFileDocument *, ScriptInfo> m_openScripts;
 };
 
 #endif

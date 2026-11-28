@@ -41,6 +41,7 @@ private:
     void refreshRecentProjects();
     void newProject();
     bool saveProject();
+    QWidget *projectDialogParent();
     void exportProject();
     bool prepareToCloseProject();
     void loadProject(const QString &filePath);
@@ -48,6 +49,7 @@ private:
     void updateProject();
     void updateProjectActions();
     void updateConfiguration(int index);
+    void updateSyntaxMacros();
     void manageConfigurations();
     void processTreeCommand(const ResourceTreeRequest &request);
     bool compileProject();

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(QtGMS VERSION 0.2.8 LANGUAGES CXX)
+project(QtGMS VERSION 0.2.9 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -292,7 +292,10 @@ add_executable(QtGMS WIN32
 
 target_link_libraries(QtGMS PRIVATE Qt5::Widgets Qt5::Xml Qt5::PrintSupport qtgmscompiler qtgmsaudio qtgmslzma user32 gdi32 winmm comdlg32)
 # Fractional Windows DPI scaling uses the matching, pinned Qt 5.6.3 internals.
-set_source_files_properties(src/main.cpp PROPERTIES INCLUDE_DIRECTORIES "${Qt5Gui_PRIVATE_INCLUDE_DIRS}")
+set_source_files_properties(src/main.cpp PROPERTIES
+    INCLUDE_DIRECTORIES "${Qt5Gui_PRIVATE_INCLUDE_DIRS}"
+    COMPILE_DEFINITIONS "QTGMS_VERSION=\"${PROJECT_VERSION}\""
+)
 target_include_directories(QtGMS PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/resources")
 target_compile_definitions(QtGMS PRIVATE
     WINVER=0x0501

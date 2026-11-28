@@ -3,6 +3,7 @@
 #include "codeblockdata.h"
 #include "codeeditorcolors.h"
 #include <QAbstractItemView>
+#include <QAction>
 #include <QApplication>
 #include <QCompleter>
 #include <QKeyEvent>
@@ -310,6 +311,17 @@ bool CodeCompletion::eventFilter(QObject *watched, QEvent *event)
     if ((watched == m_editor || watched == m_completer->popup()) && event->type() == QEvent::ShortcutOverride) {
         const auto *key = static_cast<QKeyEvent *>(event);
         const auto modifiers = key->modifiers() & ~Qt::KeypadModifier;
+        if (m_completer->popup()->isVisible()) {
+            // Restore the editor window's shortcut context before Qt resolves the key.
+            const QKeySequence sequence(int(modifiers) | key->key());
+            for (const auto *action : m_editor->window()->actions()) {
+                if (action->isEnabled() && action->shortcut() == sequence) {
+                    dismiss();
+                    event->ignore();
+                    return true;
+                }
+            }
+        }
         if (key->key() == Qt::Key_F2 && modifiers == Qt::NoModifier && m_editor->hasCodeSnippets()) { event->accept(); return true; }
         if (key->key() == Qt::Key_Delete && modifiers == Qt::ShiftModifier) { event->accept(); return true; }
         if ((key->key() == Qt::Key_Up || key->key() == Qt::Key_Down)

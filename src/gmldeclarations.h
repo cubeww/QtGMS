@@ -10,6 +10,7 @@ struct GmlDeclarations
     QSet<QString> names;
     QSet<int> positions;
     static GmlDeclarations fromCode(const QString &source);
+    static QString scriptParameters(const QString &source);
 };
 
 #endif

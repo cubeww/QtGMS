@@ -457,6 +457,18 @@
     <context>
         <name>CodeEditorPanel</name>
         <message>
+            <source>Check syntax while typing</source>
+            <translation>入力中に構文をチェック</translation>
+        </message>
+        <message>
+            <source>Expected a #define function section</source>
+            <translation>関数を #define で定義してください</translation>
+        </message>
+        <message>
+            <source>Line %1: %2</source>
+            <translation>%1 行目：%2</translation>
+        </message>
+        <message>
             <source>Code Snippets</source>
             <translation>コードスニペット</translation>
         </message>
@@ -605,10 +617,6 @@
         <message>
             <source>Print (not implemented)</source>
             <translation>印刷（未実装）</translation>
-        </message>
-        <message>
-            <source>Syntax checking (not implemented)</source>
-            <translation>構文チェック（未実装）</translation>
         </message>
         <message>
             <source>Code completion (Ctrl+Space)</source>
@@ -1838,6 +1846,57 @@ The font texture could not be restored: %1
         <message>
             <source>Save changes to %1?</source>
             <translation>%1 の変更を保存しますか？</translation>
+        </message>
+    </context>
+    <context>
+        <name>GmlParser</name>
+        <message>
+            <source>Unterminated string</source>
+            <translation>文字列を閉じる引用符がありません</translation>
+        </message>
+        <message>
+            <source>Recursive macro: %1</source>
+            <translation>マクロ %1 が再帰的に展開されています</translation>
+        </message>
+        <message>
+            <source>Expected '%1', found '%2'</source>
+            <translation>「%1」が必要ですが、「%2」が見つかりました</translation>
+        </message>
+        <message>
+            <source>Expression nesting is too deep</source>
+            <translation>式の入れ子が深すぎます</translation>
+        </message>
+        <message>
+            <source>Expected expression, found '%1'</source>
+            <translation>式が必要ですが、「%1」が見つかりました</translation>
+        </message>
+        <message>
+            <source>GMS 1.4 requires a function name</source>
+            <translation>GMS 1.4 では関数名が必要です</translation>
+        </message>
+        <message>
+            <source>Expected member name</source>
+            <translation>メンバー名が必要です</translation>
+        </message>
+        <message>
+            <source>Expected variable name</source>
+            <translation>変数名が必要です</translation>
+        </message>
+        <message>
+            <source>Expected assignment or function call</source>
+            <translation>代入文または関数呼び出しが必要です</translation>
+        </message>
+        <message>
+            <source>Statement nesting is too deep</source>
+            <translation>文の入れ子が深すぎます</translation>
+        </message>
+        <message>
+            <source>Expected enum name</source>
+            <translation>列挙型の名前が必要です</translation>
+        </message>
+        <message>
+            <source>Expected enum member</source>
+            <translation>列挙型のメンバーが必要です</translation>
         </message>
     </context>
     <context>
@@ -3523,9 +3582,9 @@ References will be cleared and matching room instances or tiles removed. Open ed
             <translation>QtGMS について</translation>
         </message>
         <message>
-            <source>QtGMS 0.2.3
+            <source>QtGMS %1
 A GameMaker Studio-style editor.</source>
-            <translation>QtGMS 0.2.3
+            <translation>QtGMS %1
 GameMaker Studio スタイルのエディター。</translation>
         </message>
         <message>
@@ -7697,10 +7756,6 @@ layers</source>
             <translation>印刷（未実装）</translation>
         </message>
         <message>
-            <source>Syntax checking (not implemented)</source>
-            <translation>構文チェック（未実装）</translation>
-        </message>
-        <message>
             <source>Code completion (Ctrl+Space)</source>
             <translation>コード補完（Ctrl+Space）</translation>
         </message>
@@ -7751,6 +7806,10 @@ layers</source>
     </context>
     <context>
         <name>ScriptSearchDialog</name>
+        <message>
+            <source>Extension GML</source>
+            <translation>拡張機能の GML</translation>
+        </message>
         <message>
             <source>Search in Scripts</source>
             <translation>スクリプト内を検索</translation>

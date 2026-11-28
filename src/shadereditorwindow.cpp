@@ -66,8 +66,7 @@ ShaderEditorWindow::ShaderEditorWindow(ShaderDocument *document, Project *projec
         refreshTitle();
     });
     connect(document, &ShaderDocument::modifiedChanged, this, &ShaderEditorWindow::refreshTitle);
-    auto *saveShortcut = new QShortcut(QKeySequence::Save, this);
-    connect(saveShortcut, &QShortcut::activated, this, &ShaderEditorWindow::saveProjectRequested);
+    emit codeEditorCreated(m_codePanel);
     auto *nextTab = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Tab), this);
     auto *previousTab = new QShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab), this);
     connect(nextTab, &QShortcut::activated, this, [this] { m_tabs->setCurrentIndex(1 - m_stage); });

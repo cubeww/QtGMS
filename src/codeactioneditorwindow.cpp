@@ -17,9 +17,9 @@ static QString actionSourceCode(const QDomElement &source)
 }
 CodeActionEditorWindow::CodeActionEditorWindow(QDomElement source, const Project &project,
                                              const QString &contextName, QWidget *parent)
-    : CodeSnippetEditorWindow(tr("Event: %1").arg(contextName), tr("action"), actionSourceCode(source), contextName, parent)
+    : CodeSnippetEditorWindow(tr("Event: %1").arg(contextName), tr("action"), actionSourceCode(source), contextName, project, parent)
+    , m_pendingInsertion(source.parentNode().isNull())
 {
-    setResources(project);
     m_xml.appendChild(m_xml.importNode(source, true));
     const QDomElement original = m_xml.documentElement();
     auto *toolbar = m_codePanel->toolBar(); toolbar->addSeparator();
@@ -90,9 +90,10 @@ void CodeActionEditorWindow::setCommitHandler(const std::function<bool(QDomEleme
 
 bool CodeActionEditorWindow::commitChanges()
 {
-    if (!m_commitHandler || !hasChanges()) return true;
+    if (!m_commitHandler || (!m_pendingInsertion && !hasChanges())) return true;
     const auto edited = action();
     if (!m_commitHandler(m_xml.documentElement(), edited)) return false;
+    m_pendingInsertion = false;
     m_xml.clear();
     m_xml.appendChild(m_xml.importNode(edited, true));
     resetCode(actionSourceCode(edited));

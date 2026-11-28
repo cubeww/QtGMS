@@ -1,8 +1,8 @@
 #include "compilerbuild.h"
 #include "compilertarget.h"
 #include "shadercompiler.h"
+#include "scriptsource.h"
 #include <QDir>
-#include <QRegularExpression>
 
 void CompilerBuild::extensions()
 {
@@ -117,13 +117,7 @@ void CompilerBuild::includeExtensionScript(const QString &functionName)
         return;
     includedExtensionScriptFiles.insert(path);
     const QString source = QString::fromUtf8(read(path));
-    const QRegularExpression define(
-        QStringLiteral("^\\s*#define\\s+([A-Za-z_][A-Za-z0-9_]*)[^\\r\\n]*"),
-        QRegularExpression::MultilineOption);
-    auto matches = define.globalMatch(source);
-    QVector<QRegularExpressionMatch> sections;
-    while (matches.hasNext())
-        sections.append(matches.next());
+    const auto sections = ScriptSource::extensionSections(source);
     if (sections.isEmpty() && !source.trimmed().isEmpty())
         throw CompileError(path + ": GML extension requires #define function sections");
     QSet<QString> scriptNames;
@@ -131,17 +125,15 @@ void CompilerBuild::includeExtensionScript(const QString &functionName)
         scriptNames.insert(script.node.name);
     // The original compiler imports every #define in a referenced extension
     // file, but never parses files whose functions are unused.
-    for (int i = 0; i < sections.size(); ++i) {
-        const auto &section = sections.at(i);
+    for (const auto &section : sections) {
         CompilerResource script;
         script.node.type = ResourceType::Script;
-        script.node.name = section.captured(1);
+        script.node.name = section.name;
         script.node.filePath = path;
         if (scriptNames.contains(script.node.name))
             throw CompileError(path + ": duplicate script name: " + script.node.name);
         scriptNames.insert(script.node.name);
-        script.embeddedSource = source.mid(section.capturedEnd(),
-            (i + 1 < sections.size() ? sections.at(i + 1).capturedStart() : source.size()) - section.capturedEnd());
+        script.embeddedSource = section.code;
         if (script.embeddedSource.trimmed().isEmpty())
             script.embeddedSource = "exit;";
         // A newly imported script also takes precedence over a disabled

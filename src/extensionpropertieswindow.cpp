@@ -15,7 +15,7 @@
 #include <QMenuBar>
 #include <QShortcut>
 #include <QSignalBlocker>
-#include <QTextCodec>
+#include <QScopedValueRollback>
 #include <QToolBar>
 #include <QTreeWidget>
 #include <QVBoxLayout>
@@ -25,8 +25,8 @@ static QString extensionSelectionKey(QTreeWidgetItem *item)
     if (!item) return QString();
     return item->data(0, Qt::UserRole).toString() + QLatin1Char('|') + item->data(0, Qt::UserRole + 1).toString() + QLatin1Char('|') + item->data(0, Qt::UserRole + 2).toString();
 }
-ExtensionPropertiesWindow::ExtensionPropertiesWindow(ExtensionDocument *document, QWidget *parent)
-    : ResourceEditorWindow(parent), m_document(document), m_tree(new QTreeWidget), m_description(new QLabel)
+ExtensionPropertiesWindow::ExtensionPropertiesWindow(ExtensionDocument *document, const Project &project, QWidget *parent)
+    : ResourceEditorWindow(parent), m_document(document), m_project(project), m_tree(new QTreeWidget), m_description(new QLabel)
 {
     document->setParent(this); setAttribute(Qt::WA_DeleteOnClose); editorMenuBar()->hide(); resize(800, 540); setMinimumSize(580, 330);
     auto *body = new QWidget; auto *layout = new QVBoxLayout(body); layout->setContentsMargins(0, 0, 0, 0); layout->setSpacing(3);
@@ -188,10 +188,17 @@ void ExtensionPropertiesWindow::removeSelected()
 void ExtensionPropertiesWindow::editSource()
 {
     auto state = m_document->state(); const auto file = selectedFile(state); if (file.isNull() || ActionXml::text(file, QStringLiteral("kind")).toInt() != 2) return;
-    const QString name = ActionXml::text(file, QStringLiteral("filename")); QByteArray bytes; QString error;
-    if (!m_document->fileData(name, bytes, error)) { EditorMessageBox::critical(this, tr("Cannot Open GML"), error); return; }
-    const QString source = QTextCodec::codecForUtfText(bytes, QTextCodec::codecForName("UTF-8"))->toUnicode(bytes);
-    CodeSnippetEditorWindow editor(tr("Extension Code: %1").arg(name), name, source, QFileInfo(name).completeBaseName(), this);
+    showCode(ActionXml::text(file, QStringLiteral("filename")));
+}
+void ExtensionPropertiesWindow::showCode(const QString &name, int offset, int length)
+{
+    QString source, error;
+    if (!m_document->readCode(name, source, error)) { EditorMessageBox::critical(this, tr("Cannot Open GML"), error); return; }
+    CodeSnippetEditorWindow editor(tr("Extension Code: %1").arg(name), name, source, QFileInfo(name).completeBaseName(), m_project, this);
+    QScopedValueRollback<CodeSnippetEditorWindow *> active(m_codeEditor, &editor);
+    QScopedValueRollback<QString> editingFile(m_editingFile, name);
+    editor.setExtensionSource();
+    if (offset >= 0) editor.selectRange(offset, length);
     editor.setCodeCommitHandler([this, name, &editor](const QString &code) {
         auto state = m_document->state();
         QString error;
@@ -201,7 +208,6 @@ void ExtensionPropertiesWindow::editSource()
         m_document->edit(state, tr("Edit extension GML"));
         return true;
     });
-    connect(&editor, &CodeSnippetEditorWindow::saveProjectRequested, this, &ExtensionPropertiesWindow::saveProjectRequested);
     editor.exec();
 }
 QString ExtensionPropertiesWindow::filePath() const { return m_document->filePath(); }

@@ -28,6 +28,7 @@ public:
     ExtensionState state() const;
     void edit(const ExtensionState &state, const QString &description);
     bool fileData(const QString &name, QByteArray &bytes, QString &error);
+    bool readCode(const QString &name, QString &source, QString &error);
     bool stageFile(ExtensionState &state, const QString &name, const QByteArray &bytes, QString &error);
     static bool validFileName(const QString &name);
     static int fileKind(const QString &name);

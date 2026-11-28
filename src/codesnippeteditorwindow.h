@@ -14,10 +14,10 @@ class CodeSnippetEditorWindow : public EditorWindow
     Q_OBJECT
 public:
     CodeSnippetEditorWindow(const QString &title, const QString &tabName, const QString &code,
-                            const QString &contextName, QWidget *parent = nullptr);
+                            const QString &contextName, const Project &project, QWidget *parent = nullptr);
     bool exec();
     QString code() const;
-    void setResources(const Project &project);
+    void setExtensionSource();
     void selectRange(int offset, int length);
     void setReadOnly(bool readOnly);
     void setCodeCommitHandler(const std::function<bool(const QString &)> &handler);
@@ -25,7 +25,6 @@ public:
     virtual bool hasChanges() const;
 signals:
     void finished();
-    void saveProjectRequested();
 protected:
     void changeEvent(QEvent *event) override;
     void resetCode(const QString &code);
@@ -33,7 +32,8 @@ protected:
     QTextDocument *m_document;
     CodeEditorPanel *m_codePanel;
 private:
-    const Project *m_project = nullptr;
+    void refreshSymbols();
+    const Project &m_project;
     GmlHighlighter *m_highlighter;
     void accept();
     void importCode();

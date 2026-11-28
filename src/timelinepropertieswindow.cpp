@@ -71,7 +71,6 @@ TimelinePropertiesWindow::TimelinePropertiesWindow(TimelineDocument *document, P
         m_document->edit(xml, description, m_document->selectedStep());
     });
     connect(document, &TimelineDocument::changed, this, &TimelinePropertiesWindow::refresh);
-    connect(m_actionEditor, &ActionEditorPanel::saveProjectRequested, this, &TimelinePropertiesWindow::saveProjectRequested);
     connect(document->undoStack(), &QUndoStack::cleanChanged, this, [this] { setWindowTitle(tr("Time Line Properties: %1%2").arg(m_document->name(), m_document->isModified() ? QStringLiteral(" *") : QString())); });
     connect(document, &TimelineDocument::saved, this, [this] { emit resourceSaved(ResourceType::Timeline, filePath(), QString()); });
     auto *saveShortcut = new QShortcut(QKeySequence::Save, this); connect(saveShortcut, &QShortcut::activated, this, &TimelinePropertiesWindow::saveProjectRequested);
@@ -114,6 +113,24 @@ void TimelinePropertiesWindow::showAction(int step, int actionIndex, int offset,
         m_actionEditor->openAction(actionIndex, offset, length, argument);
         return;
     }
+}
+QDomDocument TimelinePropertiesWindow::editingXml() const
+{
+    auto xml = m_document->xml();
+    auto moment = TimelineDocument::moment(xml, m_document->selectedStep());
+    const auto event = m_actionEditor->editingActions();
+    if (!moment.isNull() && !event.isNull()) {
+        const auto original = moment.firstChildElement(QStringLiteral("event"));
+        const auto edited = xml.importNode(event, true);
+        if (original.isNull()) moment.appendChild(edited);
+        else moment.replaceChild(edited, original);
+    }
+    return xml;
+}
+
+CodeActionEditorWindow *TimelinePropertiesWindow::codeEditor(int step, int row) const
+{
+    return step == m_document->selectedStep() ? m_actionEditor->codeEditor(row) : nullptr;
 }
 void TimelinePropertiesWindow::editMoment(bool change)
 {

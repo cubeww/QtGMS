@@ -457,6 +457,18 @@
     <context>
         <name>CodeEditorPanel</name>
         <message>
+            <source>Check syntax while typing</source>
+            <translation>输入时检查语法</translation>
+        </message>
+        <message>
+            <source>Expected a #define function section</source>
+            <translation>需要用 #define 声明函数</translation>
+        </message>
+        <message>
+            <source>Line %1: %2</source>
+            <translation>第 %1 行：%2</translation>
+        </message>
+        <message>
             <source>Code Snippets</source>
             <translation>代码片段</translation>
         </message>
@@ -605,10 +617,6 @@
         <message>
             <source>Print (not implemented)</source>
             <translation>打印（尚未实现）</translation>
-        </message>
-        <message>
-            <source>Syntax checking (not implemented)</source>
-            <translation>语法检查（尚未实现）</translation>
         </message>
         <message>
             <source>Code completion (Ctrl+Space)</source>
@@ -1838,6 +1846,57 @@ The font texture could not be restored: %1
         <message>
             <source>Save changes to %1?</source>
             <translation>保存对 %1 的更改？</translation>
+        </message>
+    </context>
+    <context>
+        <name>GmlParser</name>
+        <message>
+            <source>Unterminated string</source>
+            <translation>字符串缺少结束引号</translation>
+        </message>
+        <message>
+            <source>Recursive macro: %1</source>
+            <translation>宏 %1 递归展开</translation>
+        </message>
+        <message>
+            <source>Expected '%1', found '%2'</source>
+            <translation>需要“%1”，此处为“%2”</translation>
+        </message>
+        <message>
+            <source>Expression nesting is too deep</source>
+            <translation>表达式嵌套过深</translation>
+        </message>
+        <message>
+            <source>Expected expression, found '%1'</source>
+            <translation>需要表达式，此处为“%1”</translation>
+        </message>
+        <message>
+            <source>GMS 1.4 requires a function name</source>
+            <translation>GMS 1.4 要求使用函数名调用函数</translation>
+        </message>
+        <message>
+            <source>Expected member name</source>
+            <translation>需要成员名</translation>
+        </message>
+        <message>
+            <source>Expected variable name</source>
+            <translation>需要变量名</translation>
+        </message>
+        <message>
+            <source>Expected assignment or function call</source>
+            <translation>需要赋值语句或函数调用</translation>
+        </message>
+        <message>
+            <source>Statement nesting is too deep</source>
+            <translation>语句嵌套过深</translation>
+        </message>
+        <message>
+            <source>Expected enum name</source>
+            <translation>需要枚举名</translation>
+        </message>
+        <message>
+            <source>Expected enum member</source>
+            <translation>需要枚举成员</translation>
         </message>
     </context>
     <context>
@@ -3523,9 +3582,9 @@ References will be cleared and matching room instances or tiles removed. Open ed
             <translation>关于 QtGMS</translation>
         </message>
         <message>
-            <source>QtGMS 0.2.3
+            <source>QtGMS %1
 A GameMaker Studio-style editor.</source>
-            <translation>QtGMS 0.2.3
+            <translation>QtGMS %1
 GameMaker Studio 风格的编辑器。</translation>
         </message>
         <message>
@@ -7697,10 +7756,6 @@ layers</source>
             <translation>打印（尚未实现）</translation>
         </message>
         <message>
-            <source>Syntax checking (not implemented)</source>
-            <translation>语法检查（尚未实现）</translation>
-        </message>
-        <message>
             <source>Code completion (Ctrl+Space)</source>
             <translation>代码补全（Ctrl+Space）</translation>
         </message>
@@ -7751,6 +7806,10 @@ layers</source>
     </context>
     <context>
         <name>ScriptSearchDialog</name>
+        <message>
+            <source>Extension GML</source>
+            <translation>扩展中的 GML</translation>
+        </message>
         <message>
             <source>Search in Scripts</source>
             <translation>搜索脚本</translation>

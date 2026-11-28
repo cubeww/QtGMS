@@ -6,13 +6,16 @@ class QTreeWidget;
 class QTreeWidgetItem;
 class QLabel;
 class QAction;
+class CodeSnippetEditorWindow;
 class ExtensionPropertiesWindow : public ResourceEditorWindow
 {
     Q_OBJECT
 public:
-    ExtensionPropertiesWindow(ExtensionDocument *document, QWidget *parent = nullptr);
+    ExtensionPropertiesWindow(ExtensionDocument *document, const Project &project, QWidget *parent = nullptr);
     ~ExtensionPropertiesWindow() override;
     bool save() override;
+    void showCode(const QString &fileName, int offset = -1, int length = 0);
+    CodeSnippetEditorWindow *codeEditor(const QString &fileName) const { return m_editingFile == fileName ? m_codeEditor : nullptr; }
     QString filePath() const override;
     void relocate(const QString &oldDirectory, const QString &newDirectory) override;
 protected:
@@ -27,6 +30,9 @@ private:
     void editSource();
     QDomElement selectedFile(ExtensionState &state) const;
     ExtensionDocument *m_document;
+    const Project &m_project;
+    QString m_editingFile;
+    CodeSnippetEditorWindow *m_codeEditor = nullptr;
     QTreeWidget *m_tree;
     QLabel *m_description;
     QAction *m_addFunction, *m_addConstant, *m_edit, *m_delete, *m_editSource;

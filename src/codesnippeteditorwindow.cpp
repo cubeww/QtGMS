@@ -28,8 +28,8 @@ void CodeSnippetEditorWindow::setReadOnly(bool readOnly)
 }
 
 CodeSnippetEditorWindow::CodeSnippetEditorWindow(const QString &title, const QString &tabName,
-                                               const QString &code, const QString &contextName, QWidget *parent)
-    : EditorWindow(parent), m_document(new QTextDocument(this)), m_contextName(contextName), m_originalCode(code)
+                                               const QString &code, const QString &contextName, const Project &project, QWidget *parent)
+    : EditorWindow(parent), m_document(new QTextDocument(this)), m_project(project), m_contextName(contextName), m_originalCode(code)
 {
     m_document->setDocumentLayout(new QPlainTextDocumentLayout(m_document));
     m_document->setPlainText(code);
@@ -37,15 +37,9 @@ CodeSnippetEditorWindow::CodeSnippetEditorWindow(const QString &title, const QSt
     m_highlighter = new GmlHighlighter(m_document);
     m_codePanel = new CodeEditorPanel(m_document, this);
     connect(m_codePanel->editor(), &CodeEditor::identifierActivated, this, &EditorWindow::resourceNameActivated);
-    m_codePanel->editor()->setCompletionItems(GmlSymbols::instance().items);
+    refreshSymbols();
     m_codePanel->editor()->setCodeSnippets(CodeSnippets::items());
-    auto *codeEditor = m_codePanel->editor();
-    connect(&GmlSymbols::instance(), &GmlSymbols::scriptSignaturesChanged, codeEditor, [this, codeEditor] {
-        if (m_project) {
-            m_highlighter->setResources(*m_project);
-            codeEditor->setCompletionItems(GmlSymbols::completionItems(*m_project));
-        }
-    }, Qt::QueuedConnection);
+    connect(&GmlSymbols::instance(), &GmlSymbols::scriptSignaturesChanged, this, &CodeSnippetEditorWindow::refreshSymbols, Qt::QueuedConnection);
     m_codePanel->setCodeTab(tabName);
     m_codePanel->setLineCommentPrefix(QStringLiteral("//"));
     setWindowTitle(title);
@@ -66,29 +60,29 @@ CodeSnippetEditorWindow::CodeSnippetEditorWindow(const QString &title, const QSt
     auto *print = new QAction(QIcon(QStringLiteral(":/images/code/print.png")), tr("Print (not implemented)"), this);
     print->setEnabled(false); toolbar->insertAction(first, print); toolbar->insertSeparator(first);
     toolbar->addSeparator();
-    auto *check = toolbar->addAction(QIcon(QStringLiteral(":/images/code/check.png")), tr("Syntax checking (not implemented)"));
+    m_codePanel->addSyntaxCheckAction();
     auto *completion = toolbar->addAction(QIcon(QStringLiteral(":/images/code/completion.png")), tr("Code completion (Ctrl+Space)"));
-    check->setEnabled(false);
     connect(completion, &QAction::triggered, m_codePanel->editor(), &CodeEditor::requestCompletion);
 
-    auto *saveShortcut = new QShortcut(QKeySequence::Save, this);
-    connect(saveShortcut, &QShortcut::activated, this, [this] {
-        if (commitChanges()) emit saveProjectRequested();
-    });
+    emit codeEditorCreated(m_codePanel);
     auto *cancel = new QShortcut(QKeySequence(Qt::Key_Escape), this);
     connect(cancel, &QShortcut::activated, this, [this] { close(); });
 }
 
-void CodeSnippetEditorWindow::setResources(const Project &project)
+void CodeSnippetEditorWindow::setExtensionSource()
 {
-    m_project = &project;
-    m_highlighter->setResources(project);
-    m_codePanel->editor()->setCompletionItems(GmlSymbols::completionItems(project));
+    m_codePanel->setExtensionSource();
+}
+
+void CodeSnippetEditorWindow::refreshSymbols()
+{
+    m_highlighter->setResources(m_project);
+    m_codePanel->editor()->setCompletionItems(GmlSymbols::completionItems(m_project));
 }
 void CodeSnippetEditorWindow::changeEvent(QEvent *event)
 {
     EditorWindow::changeEvent(event);
-    if (event->type() == QEvent::ActivationChange && isActiveWindow() && m_project) setResources(*m_project);
+    if (event->type() == QEvent::ActivationChange && isActiveWindow()) refreshSymbols();
 }
 bool CodeSnippetEditorWindow::exec()
 {

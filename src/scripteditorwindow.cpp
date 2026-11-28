@@ -13,7 +13,6 @@
 #include <QHBoxLayout>
 #include <QLineEdit>
 #include <QMenuBar>
-#include <QShortcut>
 #include <QToolBar>
 #include <QTabBar>
 #include <QPlainTextDocumentLayout>
@@ -49,9 +48,8 @@ ScriptEditorWindow::ScriptEditorWindow(TextFileDocument *document, const Project
     auto *print = new QAction(QIcon(QStringLiteral(":/images/code/print.png")), tr("Print (not implemented)"), this);
     print->setEnabled(false); toolbar->insertAction(first, print); toolbar->insertSeparator(first);
     toolbar->addSeparator();
-    auto *check = toolbar->addAction(QIcon(QStringLiteral(":/images/code/check.png")), tr("Syntax checking (not implemented)"));
+    m_codePanel->addSyntaxCheckAction();
     auto *completion = toolbar->addAction(QIcon(QStringLiteral(":/images/code/completion.png")), tr("Code completion (Ctrl+Space)"));
-    check->setEnabled(false);
     connect(completion, &QAction::triggered, m_codePanel->editor(), &CodeEditor::requestCompletion);
     auto *nameFields = new QWidget(toolbar);
     auto *nameLayout = new QHBoxLayout(nameFields);
@@ -72,8 +70,7 @@ ScriptEditorWindow::ScriptEditorWindow(TextFileDocument *document, const Project
         for (auto &tab : m_tabs) tab.document->setModified(false);
         emit resourceSaved(ResourceType::Script, filePath(), QString());
     });
-    auto *saveShortcut = new QShortcut(QKeySequence::Save, this);
-    connect(saveShortcut, &QShortcut::activated, this, &ScriptEditorWindow::saveProjectRequested);
+    emit codeEditorCreated(m_codePanel);
     m_tabBar = m_codePanel->codeTabs();
     m_tabBar->setTabsClosable(true);
     connect(m_tabBar, &QTabBar::currentChanged, this, &ScriptEditorWindow::changeTab);

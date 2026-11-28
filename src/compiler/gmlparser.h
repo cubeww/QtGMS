@@ -48,4 +48,11 @@ struct GmlNode
     QVector<GmlNodePtr> children;
 };
 GmlNodePtr parseGml(const QString &source, const QString &name, const GmlEnvironment &environment);
+
+struct GmlSyntaxError {
+    int line;
+    QString message;
+};
+void preprocessGml(QString &source, QHash<QString, QString> &macros);
+GmlSyntaxError checkGmlSyntax(const QString &source, const QHash<QString, QString> &macros);
 #endif

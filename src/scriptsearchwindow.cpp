@@ -82,7 +82,7 @@ ScriptSearchDialog::ScriptSearchDialog(const ScriptSearchOptions &options, QWidg
     layout->addWidget(m_commentsCheck, 2, 1, 1, 3);
     layout->addWidget(m_wordCheck, 3, 1, 1, 3);
     m_scopeList = createSearchChecklist(layout, 0, tr("Search In:"),
-        {tr("Shaders"), tr("Scripts"), tr("Objects"), tr("Rooms"), tr("Instances"), tr("Time Lines"), tr("Macros")}, options.scopes);
+        {tr("Shaders"), tr("Scripts"), tr("Objects"), tr("Rooms"), tr("Instances"), tr("Time Lines"), tr("Macros"), tr("Extension GML")}, options.scopes);
     m_filterList = createSearchChecklist(layout, 2, tr("Filter By:"),
         {tr("Variables"), tr("Constants"), tr("Functions"), tr("Script Names"), tr("Sound Names"),
          tr("Sprite Names"), tr("Shader Names"), tr("Time Line Names"), tr("Room Names"),

@@ -23,8 +23,10 @@ public:
     bool commitChanges() override;
     void refreshAction(QDomElement action);
     bool hasChanges() const override;
+    bool isPendingInsertion() const { return m_pendingInsertion; }
 private:
     QDomDocument m_xml;
+    bool m_pendingInsertion;
     QRadioButton *m_self = nullptr;
     QRadioButton *m_other = nullptr;
     QRadioButton *m_objectChoice = nullptr;

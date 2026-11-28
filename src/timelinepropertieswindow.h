@@ -4,6 +4,7 @@
 #include "timelinedocument.h"
 class ActionLibraryManager;
 class ActionEditorPanel;
+class CodeActionEditorWindow;
 class QListWidget;
 class QPushButton;
 class TimelinePropertiesWindow : public ResourceEditorWindow
@@ -13,6 +14,8 @@ public:
     TimelinePropertiesWindow(TimelineDocument *document, Project *project, ActionLibraryManager *libraries, QWidget *parent = nullptr);
     bool save() override;
     void showAction(int step, int actionIndex, int offset, int length, int argument);
+    QDomDocument editingXml() const;
+    CodeActionEditorWindow *codeEditor(int step, int row) const;
     QString filePath() const override;
     void relocate(const QString &oldDirectory, const QString &newDirectory) override;
 protected:

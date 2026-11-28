@@ -8,6 +8,7 @@ class ActionLibraryManager;
 struct LibraryAction;
 class ActionPalette;
 class ActionList;
+class CodeActionEditorWindow;
 class QUndoStack;
 class QVBoxLayout;
 // Edits one action container; the host owns resource identity, storage and undo.
@@ -20,11 +21,12 @@ public:
     void setListMargins(int left, int top, int right, int bottom);
     void openFirstCodeAction();
     void openAction(int row, int offset = -1, int length = 0, int argument = -1);
+    QDomElement editingActions() const;
+    CodeActionEditorWindow *codeEditor(int row) const { return row == m_editingRow ? m_codeEditor : nullptr; }
     void setModelessCodeEditing(bool enabled) { m_modelessCodeEditing = enabled; }
 signals:
     void actionsEdited(const QDomElement &container, const QString &description);
     void codeActionRequested(int row, int offset, int length);
-    void saveProjectRequested();
 private:
     void refreshActions();
     void commit(const QDomDocument &xml, const QString &description);
@@ -45,5 +47,7 @@ private:
     QDomDocument m_xml;
     QString m_contextName;
     bool m_modelessCodeEditing = false;
+    CodeActionEditorWindow *m_codeEditor = nullptr;
+    int m_editingRow = -1;
 };
 #endif

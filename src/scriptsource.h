@@ -18,6 +18,7 @@ class ScriptSource
 public:
     static bool hasDefinitions(const QString &source);
     static QVector<ScriptSection> sections(const QString &source, const QString &resourceName);
+    static QVector<ScriptSection> extensionSections(const QString &source);
     static QString combine(const QVector<ScriptSection> &sections, bool definitions);
     static QStringList stringLiterals(const QString &source);
 };

@@ -1,4 +1,6 @@
 #include "gmlparser.h"
+#include <QCoreApplication>
+#include <QRegularExpression>
 
 enum class GmlTokenKind { EndOfInput, Number, String, Name, Symbol };
 
@@ -351,10 +353,10 @@ struct GmlToken
 
 class GmlParser
 {
+    Q_DECLARE_TR_FUNCTIONS(GmlParser)
 public:
-    GmlParser(const QString &source, const QString &name, const GmlEnvironment &environment)
-        : m_name(name)
-        , m_environment(environment)
+    GmlParser(const QString &source, const QHash<QString, QString> &macros)
+        : m_macros(macros)
     {
         m_tokens.reserve(qMin(source.size() / 4 + 1, 65536));
         lex(source, 1, QSet<QString>());
@@ -372,14 +374,13 @@ public:
     }
 
 private:
-    QString m_name;
-    const GmlEnvironment &m_environment;
+    const QHash<QString, QString> &m_macros;
     QVector<GmlToken> m_tokens;
     int m_index = 0;
     int m_depth = 0;
     void fail(const QString &message, int line) const
     {
-        throw CompileError(QStringLiteral("%1:%2: %3").arg(m_name).arg(line).arg(message));
+        throw GmlSyntaxError{line, message};
     }
     void lex(const QString &source, int line, QSet<QString> expanding)
     {
@@ -426,7 +427,7 @@ private:
                     ++i;
                 }
                 if (i == source.size())
-                    fail(QStringLiteral("Unterminated string"), token.line);
+                    fail(tr("Unterminated string"), token.line);
                 token.text = source.mid(start + 1, i - start - 1);
                 ++i;
             } else if (c.isDigit() || c == QLatin1Char('$')
@@ -462,10 +463,10 @@ private:
                 while (i < source.size() && (source.at(i).isLetterOrNumber() || source.at(i) == QLatin1Char('_')))
                     ++i;
                 token.text = source.mid(start, i - start);
-                const auto macro = m_environment.macros.constFind(token.text);
-                if (macro != m_environment.macros.cend()) {
+                const auto macro = m_macros.constFind(token.text);
+                if (macro != m_macros.cend()) {
                     if (expanding.contains(token.text) || expanding.size() >= 64)
-                        fail(QStringLiteral("Recursive macro: ") + token.text, line);
+                        fail(tr("Recursive macro: %1").arg(token.text), line);
                     auto nested = expanding;
                     nested.insert(token.text);
                     lex(macro.value(), line, nested);
@@ -501,7 +502,7 @@ private:
     void expect(GmlSymbol symbol)
     {
         if (!take(symbol))
-            fail(QStringLiteral("Expected '%1', found '%2'").arg(GmlSymbols[int(symbol)].text, current().text),
+            fail(tr("Expected '%1', found '%2'").arg(GmlSymbols[int(symbol)].text, current().text),
                 current().line);
     }
     GmlNodePtr node(GmlNodeKind kind, const QString &text = QString()) const
@@ -515,7 +516,7 @@ private:
     GmlNodePtr expression(int minimum = 1)
     {
         if (++m_depth > 256)
-            fail(QStringLiteral("Expression nesting is too deep"), current().line);
+            fail(tr("Expression nesting is too deep"), current().line);
         auto left = prefix();
         while (GmlSymbols[int(current().symbol)].precedence >= minimum) {
             const QString op = current().text;
@@ -541,9 +542,12 @@ private:
     {
         if (at(GmlSymbol::Not) || at(GmlSymbol::LogicalNot) || at(GmlSymbol::BitNot) || at(GmlSymbol::Minus)
             || at(GmlSymbol::Plus) || at(GmlSymbol::Increment) || at(GmlSymbol::Decrement)) {
+            if (++m_depth > 256)
+                fail(tr("Expression nesting is too deep"), current().line);
             auto result = node(GmlNodeKind::Unary, current().text);
             ++m_index;
             result->children.append(prefix());
+            --m_depth;
             return result;
         }
         GmlNodePtr result;
@@ -569,11 +573,11 @@ private:
             canIncrement = result->kind == GmlNodeKind::Name;
             ++m_index;
         } else
-            fail(QStringLiteral("Expected expression, found '%1'").arg(current().text), current().line);
+            fail(tr("Expected expression, found '%1'").arg(current().text), current().line);
         for (;;) {
             if (take(GmlSymbol::LeftParen)) {
                 if (result->kind != GmlNodeKind::Name)
-                    fail(QStringLiteral("GMS 1.4 requires a function name"), result->line);
+                    fail(tr("GMS 1.4 requires a function name"), result->line);
                 result->kind = GmlNodeKind::Call;
                 canIncrement = false;
                 // GMS permits a trailing comma without adding another argument.
@@ -585,7 +589,7 @@ private:
                 expect(GmlSymbol::RightParen);
             } else if (take(GmlSymbol::Dot)) {
                 if (current().kind != GmlTokenKind::Name)
-                    fail(QStringLiteral("Expected member name"), current().line);
+                    fail(tr("Expected member name"), current().line);
                 auto member = node(GmlNodeKind::Member, current().text);
                 ++m_index;
                 member->children.append(result);
@@ -628,7 +632,7 @@ private:
                 return result;
             do {
                 if (current().kind != GmlTokenKind::Name)
-                    fail(QStringLiteral("Expected variable name"), current().line);
+                    fail(tr("Expected variable name"), current().line);
                 auto variable = node(GmlNodeKind::Name, current().text);
                 ++m_index;
                 if (take(GmlSymbol::Assign) || take(GmlSymbol::AlternateAssign))
@@ -648,13 +652,13 @@ private:
         if (left->kind != GmlNodeKind::Call && left->kind != GmlNodeKind::Postfix
             && !(left->kind == GmlNodeKind::Unary
                 && (left->text == QStringLiteral("++") || left->text == QStringLiteral("--"))))
-            fail(QStringLiteral("Expected assignment or function call"), left->line);
+            fail(tr("Expected assignment or function call"), left->line);
         return left;
     }
     GmlNodePtr statement()
     {
         if (++m_depth > 256)
-            fail(QStringLiteral("Statement nesting is too deep"), current().line);
+            fail(tr("Statement nesting is too deep"), current().line);
         auto result = node(GmlNodeKind::Block);
         if (take(GmlSymbol::Semicolon)) {
         } else if (take(GmlSymbol::LeftBrace)) {
@@ -663,14 +667,14 @@ private:
             expect(GmlSymbol::RightBrace);
         } else if (take(GmlSymbol::Enum)) {
             if (current().kind != GmlTokenKind::Name)
-                fail(QStringLiteral("Expected enum name"), current().line);
+                fail(tr("Expected enum name"), current().line);
             result->kind = GmlNodeKind::Enum;
             result->text = current().text;
             ++m_index;
             expect(GmlSymbol::LeftBrace);
             while (!at(GmlSymbol::RightBrace)) {
                 if (current().kind != GmlTokenKind::Name)
-                    fail(QStringLiteral("Expected enum member"), current().line);
+                    fail(tr("Expected enum member"), current().line);
                 auto member = node(GmlNodeKind::Name, current().text);
                 ++m_index;
                 if (take(GmlSymbol::Assign))
@@ -755,9 +759,71 @@ private:
     }
 };
 
+void preprocessGml(QString &source, QHash<QString, QString> &macros)
+{
+    static const QRegularExpression Macro(QStringLiteral("^\\s*#macro\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+(.+)$"));
+    // Most code blocks have no directives; avoid splitting and rebuilding them.
+    if (!source.contains(QLatin1Char('#')))
+        return;
+    QStringList lines = source.split('\n');
+    bool inBlockComment = false;
+    QChar stringQuote;
+    for (auto &line : lines) {
+        if (!inBlockComment && stringQuote.isNull() && line.contains(QLatin1Char('#'))) {
+            auto match = Macro.match(line);
+            if (match.hasMatch()) {
+                macros.insert(match.captured(1), match.captured(2));
+                line.clear();
+                continue;
+            }
+            if (line.trimmed().startsWith("#region") || line.trimmed().startsWith("#endregion")) {
+                line.clear();
+                continue;
+            }
+        }
+        // Directives inside multiline strings or comments are ordinary text.
+        // GMS 1.4 strings are literal, so backslashes do not escape quotes.
+        for (int i = 0; i < line.size(); ++i) {
+            const QChar character = line.at(i);
+            const QChar next = i + 1 < line.size() ? line.at(i + 1) : QChar();
+            if (!stringQuote.isNull()) {
+                if (character == stringQuote)
+                    stringQuote = QChar();
+            } else if (inBlockComment) {
+                if (character == QLatin1Char('*') && next == QLatin1Char('/')) {
+                    inBlockComment = false;
+                    ++i;
+                }
+            } else if (character == QLatin1Char('/') && next == QLatin1Char('/')) {
+                break;
+            } else if (character == QLatin1Char('/') && next == QLatin1Char('*')) {
+                inBlockComment = true;
+                ++i;
+            } else if (character == QLatin1Char('\"') || character == QLatin1Char('\'')) {
+                stringQuote = character;
+            }
+        }
+    }
+    source = lines.join("\n");
+}
+
 GmlNodePtr parseGml(const QString &source, const QString &name, const GmlEnvironment &environment)
 {
-    return GmlParser(source, name, environment).parse();
+    try {
+        return GmlParser(source, environment.macros).parse();
+    } catch (const GmlSyntaxError &error) {
+        throw CompileError(QStringLiteral("%1:%2: %3").arg(name).arg(error.line).arg(error.message));
+    }
+}
+
+GmlSyntaxError checkGmlSyntax(const QString &source, const QHash<QString, QString> &macros)
+{
+    try {
+        GmlParser(source, macros).parse();
+    } catch (const GmlSyntaxError &error) {
+        return error;
+    }
+    return {0, QString()};
 }
 
 const char *gmlNodeKindName(GmlNodeKind kind)

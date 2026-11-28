@@ -20,6 +20,7 @@
 #include "mainwindow.h"
 
 #include "compilepanel.h"
+#include "codeeditorpanel.h"
 #include "gamerunner.h"
 #include "projectloader.h"
 #include "projectimportjob.h"
@@ -112,6 +113,11 @@ MainWindow::MainWindow(const QString &projectPath, QWidget *parent)
     setDockOptions(QMainWindow::AnimatedDocks);
     createWorkspace();
     createMenusAndToolbar();
+    connect(this, &EditorWindow::codeEditorCreated, this, [this](CodeEditorPanel *panel) {
+        panel->window()->addActions({m_saveAction, m_runAction, m_searchScriptsAction});
+        panel->setSyntaxMacros(GmlSymbols::instance().syntaxMacros(m_project, m_configurationCombo->currentIndex()));
+    });
+    connect(&GmlSymbols::instance(), &GmlSymbols::scriptSignaturesChanged, this, &MainWindow::updateSyntaxMacros, Qt::QueuedConnection);
     connect(m_gameRunner, &GameRunner::runningChanged, this, &MainWindow::updateBuildActions);
     connect(m_gameRunner, &GameRunner::message, m_compilePanel, &CompilePanel::appendMessage);
     updateProject();
@@ -196,6 +202,12 @@ void MainWindow::newProject()
     m_compilePanel->setMessages(QStringList());
 }
 
+QWidget *MainWindow::projectDialogParent()
+{
+    QWidget *modal = QApplication::activeModalWidget();
+    return modal ? modal : this;
+}
+
 bool MainWindow::saveProject()
 {
     if (!m_project.isOpen()) return false;
@@ -204,7 +216,7 @@ bool MainWindow::saveProject()
         rememberProject();
         return true;
     }
-    QFileDialog dialog(this, tr("Save As"),
+    QFileDialog dialog(projectDialogParent(), tr("Save As"),
         QDir(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).filePath(QFileInfo(m_project.filePath()).fileName()),
         tr("GameMaker Studio Projects (*.project.gmx)"));
     dialog.setAcceptMode(QFileDialog::AcceptSave);
@@ -217,7 +229,7 @@ bool MainWindow::saveProject()
         const QString oldDirectory = QFileInfo(previous.filePath()).absolutePath();
         QString error;
         if (!m_project.saveTemporaryAs(dialog.selectedFiles().first(), error)) {
-            EditorMessageBox::critical(this, tr("Cannot Save Project"), error); continue;
+            EditorMessageBox::critical(projectDialogParent(), tr("Cannot Save Project"), error); continue;
         }
         const QString newDirectory = QFileInfo(m_project.filePath()).absolutePath();
         m_roomAssets->reload();
@@ -373,7 +385,7 @@ void MainWindow::openResource(ResourceType type, const QString &filePath)
         else delete document;
     } else if (type == ResourceType::Extension) {
         auto *document = new ExtensionDocument;
-        if (document->load(filePath, error)) window = new ExtensionPropertiesWindow(document, this);
+        if (document->load(filePath, error)) window = new ExtensionPropertiesWindow(document, m_project, this);
         else delete document;
     } else if (type == ResourceType::Room) {
         auto *document = new RoomDocument;
@@ -456,7 +468,11 @@ void MainWindow::openResource(ResourceType type, const QString &filePath)
             }
             return;
         }
-        if (savedType == ResourceType::Macro) { m_resourceBrowser->refreshMacros(m_project); return; }
+        if (savedType == ResourceType::Macro) {
+            m_resourceBrowser->refreshMacros(m_project);
+            updateSyntaxMacros();
+            return;
+        }
         const bool visualResource = savedType == ResourceType::Object || savedType == ResourceType::Sprite || savedType == ResourceType::Background;
         if (visualResource) {
             m_project.updateThumbnail(savedType, path, thumbnail);
@@ -572,6 +588,9 @@ bool MainWindow::closeResourceEditors()
 }
 bool MainWindow::saveResources()
 {
+    // Modal room, timeline and extension editors hold private drafts until committed.
+    for (auto *editor : findChildren<CodeSnippetEditorWindow *>())
+        if (editor->isVisible() && editor->windowModality() != Qt::NonModal && !editor->commitChanges()) return false;
     for (const auto &window : m_resourceEditors)
         if (window && !window->save()) return false;
     return true;
@@ -653,6 +672,15 @@ void MainWindow::updateConfiguration(int index)
     }
     m_activeConfigurationPath = path;
     m_resourceBrowser->setConfiguration(index >= 0 && index < configurations.size() ? &configurations.at(index) : nullptr);
+    updateSyntaxMacros();
+}
+
+void MainWindow::updateSyntaxMacros()
+{
+    const auto panels = findChildren<CodeEditorPanel *>();
+    if (panels.isEmpty()) return;
+    const auto macros = GmlSymbols::instance().syntaxMacros(m_project, m_configurationCombo->currentIndex());
+    for (auto *panel : panels) panel->setSyntaxMacros(macros);
 }
 
 void MainWindow::manageConfigurations()
@@ -787,7 +815,7 @@ void MainWindow::createMenusAndToolbar()
         {QT_TR_NOOP("Create &Path"), "path", Qt::Key_P},
         {QT_TR_NOOP("Create S&cript"), "script", Qt::Key_C},
         {QT_TR_NOOP("Create Sh&ader"), "shader", Qt::Key_A},
-        {QT_TR_NOOP("Create &Font"), "font", Qt::Key_F},
+        {QT_TR_NOOP("Create &Font"), "font", Qt::Key_unknown},
         {QT_TR_NOOP("Create &Time Line"), "timeline", Qt::Key_T},
         {QT_TR_NOOP("Create &Object"), "object", Qt::Key_O},
         {QT_TR_NOOP("Create &Room"), "room", Qt::Key_R}
@@ -796,7 +824,7 @@ void MainWindow::createMenusAndToolbar()
     for (const ResourceCommand &command : resourceCommands) {
         resourceActions.append(addUnavailableAction(resourcesMenu, tr(command.caption),
             QString::fromLatin1(command.iconName),
-            QKeySequence(Qt::CTRL | Qt::SHIFT | command.key)));
+            command.key == Qt::Key_unknown ? QKeySequence() : QKeySequence(Qt::CTRL | Qt::SHIFT | command.key)));
     }
     m_createSpriteAction = resourceActions.first();
     connect(m_createSpriteAction, &QAction::triggered, this, [this] { createResource(ResourceType::Sprite); });
@@ -885,7 +913,7 @@ void MainWindow::createMenusAndToolbar()
     connect(aboutAction, &QAction::triggered, this, [this] {
         EditorMessageBox::about(this, tr("About QtGMS"),
             QStringLiteral("<p>%1</p><p><a href=\"https://github.com/cubeww/QtGMS\">https://github.com/cubeww/QtGMS</a></p>")
-                .arg(tr("QtGMS 0.2.8\nA GameMaker Studio-style editor.").toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>"))));
+                .arg(tr("QtGMS %1\nA GameMaker Studio-style editor.").arg(QCoreApplication::applicationVersion()).toHtmlEscaped().replace(QLatin1Char('\n'), QStringLiteral("<br>"))));
     });
 
     auto *toolbar = new QToolBar(tr("Main Toolbar"), this);

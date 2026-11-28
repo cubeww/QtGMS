@@ -87,7 +87,7 @@ bool MainWindow::compileProject()
         request.project = m_project;
         request.configuration = m_configurationCombo->currentIndex();
         CompileJob job(request);
-        CompilerProgressDialog dialog(&job, QFileInfo(m_project.filePath()).baseName(), this);
+        CompilerProgressDialog dialog(&job, QFileInfo(m_project.filePath()).baseName(), projectDialogParent());
         m_compilePanel->setMessages({ tr("Compiling configuration: %1").arg(config),
             tr("Output: %1").arg(QDir::toNativeSeparators(BuildDirectory::path(m_project))) });
         m_compilePanel->show();
@@ -104,7 +104,7 @@ bool MainWindow::compileProject()
         m_compilePanel->appendMessage(result.files.first());
     } else {
         m_compilePanel->appendMessage(tr("ERROR: %1").arg(result.error));
-        EditorMessageBox::warning(this, tr("Compilation Failed"), result.error);
+        EditorMessageBox::warning(projectDialogParent(), tr("Compilation Failed"), result.error);
     }
     return result.success;
 }
@@ -116,7 +116,7 @@ void MainWindow::runProject()
     QString error;
     if (!m_gameRunner->start(BuildDirectory::executablePath(m_project), error)) {
         m_compilePanel->appendMessage(tr("ERROR: %1").arg(error));
-        EditorMessageBox::warning(this, tr("Run Failed"), error);
+        EditorMessageBox::warning(projectDialogParent(), tr("Run Failed"), error);
     }
     updateBuildActions();
 }
@@ -125,7 +125,7 @@ bool MainWindow::stopGame()
 {
     if (m_gameRunner->stop())
         return true;
-    EditorMessageBox::warning(this, tr("Stop Failed"), tr("The game process could not be stopped."));
+    EditorMessageBox::warning(projectDialogParent(), tr("Stop Failed"), tr("The game process could not be stopped."));
     return false;
 }
 

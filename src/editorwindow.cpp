@@ -1,4 +1,5 @@
 #include "editorwindow.h"
+#include "codeeditorpanel.h"
 
 #include "windowtitlebar.h"
 
@@ -35,6 +36,7 @@ EditorWindow::EditorWindow(QWidget *parent)
     for (QWidget *ancestor = parent; ancestor; ancestor = ancestor->parentWidget()) {
         if (auto *host = qobject_cast<EditorWindow *>(ancestor)) {
             connect(this, &EditorWindow::resourceNameActivated, host, &EditorWindow::resourceNameActivated);
+            connect(this, &EditorWindow::codeEditorCreated, host, &EditorWindow::codeEditorCreated);
             break;
         }
     }

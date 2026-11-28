@@ -2,7 +2,6 @@
 #include "gmlparser.h"
 #include "gmlconstant.h"
 #include <cmath>
-#include <QRegularExpression>
 
 static int integerType(qint64 value)
 {
@@ -802,52 +801,6 @@ void compileGml(VmCode &code, DataWriter &file, const GmlEnvironment &environmen
 void prepareGml(QVector<VmCode> &codes, GmlEnvironment &environment,
     const std::function<void(const QString &)> &includeFunction)
 {
-    const QRegularExpression macro(QStringLiteral("^\\s*#macro\\s+([A-Za-z_][A-Za-z0-9_]*)\\s+(.+)$"));
-    const auto preprocess = [&](VmCode &code) {
-        // Most code blocks have no directives; avoid splitting and rebuilding them.
-        if (!code.source.contains(QLatin1Char('#')))
-            return;
-        QStringList lines = code.source.split('\n');
-        bool inBlockComment = false;
-        QChar stringQuote;
-        for (auto &line : lines) {
-            if (!inBlockComment && stringQuote.isNull() && line.contains(QLatin1Char('#'))) {
-                auto match = macro.match(line);
-                if (match.hasMatch()) {
-                    environment.macros.insert(match.captured(1), match.captured(2));
-                    line.clear();
-                    continue;
-                }
-                if (line.trimmed().startsWith("#region") || line.trimmed().startsWith("#endregion")) {
-                    line.clear();
-                    continue;
-                }
-            }
-            // Directives inside multiline strings or comments are ordinary text.
-            // GMS 1.4 strings are literal, so backslashes do not escape quotes.
-            for (int i = 0; i < line.size(); ++i) {
-                const QChar character = line.at(i);
-                const QChar next = i + 1 < line.size() ? line.at(i + 1) : QChar();
-                if (!stringQuote.isNull()) {
-                    if (character == stringQuote)
-                        stringQuote = QChar();
-                } else if (inBlockComment) {
-                    if (character == QLatin1Char('*') && next == QLatin1Char('/')) {
-                        inBlockComment = false;
-                        ++i;
-                    }
-                } else if (character == QLatin1Char('/') && next == QLatin1Char('/')) {
-                    break;
-                } else if (character == QLatin1Char('/') && next == QLatin1Char('*')) {
-                    inBlockComment = true;
-                    ++i;
-                } else if (character == QLatin1Char('\"') || character == QLatin1Char('\'')) {
-                    stringQuote = character;
-                }
-            }
-        }
-        code.source = lines.join("\n");
-    };
     std::function<void(const GmlNodePtr &)> collect = [&](const GmlNodePtr &node) {
         if (node->kind == GmlNodeKind::Call)
             includeFunction(node->text);
@@ -878,7 +831,7 @@ void prepareGml(QVector<VmCode> &codes, GmlEnvironment &environment,
         // Calls can append whole extension files. Process their directives
         // before parsing them, and keep no QVector references across imports.
         while (preparedCodeCount < codes.size())
-            preprocess(codes[preparedCodeCount++]);
+            preprocessGml(codes[preparedCodeCount++].source, environment.macros);
         const auto syntax = parseGml(codes.at(i).source, codes.at(i).name, environment);
         codes[i].syntax = syntax;
         collect(syntax);

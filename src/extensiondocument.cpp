@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QSaveFile>
 #include <QRegExp>
+#include <QTextCodec>
 
 class ExtensionChangeCommand : public QUndoCommand
 {
@@ -94,6 +95,13 @@ bool ExtensionDocument::fileData(const QString &name, QByteArray &bytes, QString
     if (!readExtensionFile(QDir(contentDirectory()).filePath(QString(name).replace(QLatin1Char('\\'), QLatin1Char('/'))), bytes, error)) return false;
     if (!m_originalFiles.contains(name) && !m_missingFiles.contains(name)) m_originalFiles.insert(name, bytes);
     m_initialFiles.insert(name, bytes);
+    return true;
+}
+bool ExtensionDocument::readCode(const QString &name, QString &source, QString &error)
+{
+    QByteArray bytes;
+    if (!fileData(name, bytes, error)) return false;
+    source = QTextCodec::codecForUtfText(bytes, QTextCodec::codecForName("UTF-8"))->toUnicode(bytes);
     return true;
 }
 bool ExtensionDocument::stageFile(ExtensionState &state, const QString &name, const QByteArray &bytes, QString &error)

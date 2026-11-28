@@ -3,6 +3,8 @@
 #include "codeeditor.h"
 #include "codefindpanel.h"
 #include "codeeditorcolors.h"
+#include "compiler/gmlparser.h"
+#include "scriptsource.h"
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
@@ -14,6 +16,7 @@
 #include <QTabBar>
 #include <QVBoxLayout>
 #include <QTextDocument>
+#include <QTimer>
 
 void CodeEditorPanel::selectRange(int offset, int length)
 {
@@ -139,6 +142,11 @@ void CodeEditorPanel::setTextDocument(QTextDocument *document)
     m_editor->setSearchHighlights(QList<QTextEdit::ExtraSelection>());
     m_editor->setDocument(document);
     document->setDefaultFont(m_editor->font());
+    if (m_syntaxAction && m_syntaxAction->isChecked()) {
+        m_syntaxMessage->clear();
+        m_editor->setSyntaxErrorLine(0);
+        m_syntaxTimer->start(0);
+    }
     m_findPanel->refreshHighlights(); updatePosition();
 }
 void CodeEditorPanel::setHeaderWidget(QWidget *widget)
@@ -161,16 +169,74 @@ void CodeEditorPanel::setCodeTab(const QString &name)
         setHeaderWidget(m_codeTabs);
         m_editor->setFrameShape(QFrame::Box);
         m_editor->setLineWidth(1);
-        auto *messages = new QFrame(this);
-        messages->setFrameStyle(QFrame::Box | QFrame::Plain);
-        messages->setFixedHeight(22);
-        setFooterWidget(messages);
+        m_syntaxMessage = new QLabel(this);
+        m_syntaxMessage->setTextFormat(Qt::PlainText);
+        m_syntaxMessage->setFrameStyle(QFrame::Box | QFrame::Plain);
+        m_syntaxMessage->setFixedHeight(22);
+        m_syntaxMessage->setMargin(2);
+        m_syntaxMessage->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        setFooterWidget(m_syntaxMessage);
         setCompactStatus();
         m_editor->installEventFilter(this);
         updateFontDescription();
     } else {
         m_codeTabs->setTabText(0, name);
     }
+}
+void CodeEditorPanel::addSyntaxCheckAction()
+{
+    m_syntaxTimer = new QTimer(this);
+    m_syntaxTimer->setSingleShot(true);
+    connect(m_syntaxTimer, &QTimer::timeout, this, &CodeEditorPanel::checkSyntax);
+    m_syntaxAction = m_toolBar->addAction(QIcon(QStringLiteral(":/images/code/check.png")), tr("Check syntax while typing"));
+    m_syntaxAction->setCheckable(true);
+    connect(m_editor, &QPlainTextEdit::textChanged, this, [this] {
+        if (m_syntaxAction->isChecked()) m_syntaxTimer->start(250);
+    });
+    connect(m_syntaxAction, &QAction::toggled, this, [this](bool enabled) {
+        if (enabled) m_syntaxTimer->start(0);
+        else {
+            m_syntaxTimer->stop();
+            m_editor->setSyntaxErrorLine(0);
+            m_syntaxMessage->clear();
+            m_syntaxMessage->setToolTip(QString());
+        }
+    });
+    m_syntaxAction->setChecked(true);
+}
+
+void CodeEditorPanel::setSyntaxMacros(const QHash<QString, QString> &macros)
+{
+    if (macros == m_syntaxMacros) return;
+    m_syntaxMacros = macros;
+    if (m_syntaxAction && m_syntaxAction->isChecked()) m_syntaxTimer->start(0);
+}
+
+void CodeEditorPanel::checkSyntax()
+{
+    QString source = m_editor->toPlainText();
+    auto macros = m_syntaxMacros;
+    GmlSyntaxError error{0, QString()};
+    if (m_extensionSource) {
+        auto sections = ScriptSource::extensionSections(source);
+        if (sections.isEmpty() && !source.trimmed().isEmpty())
+            error = {1, tr("Expected a #define function section")};
+        for (auto &section : sections) preprocessGml(section.code, macros);
+        for (const auto &section : sections) {
+            error = checkGmlSyntax(section.code, macros);
+            if (error.line) {
+                error.line += source.leftRef(section.offset).count(QLatin1Char('\n'));
+                break;
+            }
+        }
+    } else {
+        preprocessGml(source, macros);
+        error = checkGmlSyntax(source, macros);
+    }
+    const QString message = error.line ? tr("Line %1: %2").arg(error.line).arg(error.message) : QString();
+    m_editor->setSyntaxErrorLine(error.line);
+    m_syntaxMessage->setText(message);
+    m_syntaxMessage->setToolTip(message);
 }
 void CodeEditorPanel::updateFontDescription()
 {

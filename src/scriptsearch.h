@@ -5,7 +5,7 @@
 #include <QHash>
 #include <QVector>
 
-enum class ScriptSearchScope { Shader, Script, Object, Room, Instance, Timeline, Macro };
+enum class ScriptSearchScope { Shader, Script, Object, Room, Instance, Timeline, Macro, Extension };
 enum class ScriptSearchFilter {
     Variable, Constant, Function, Script, Sound, Sprite, Shader, Timeline, Room,
     Object, Path, Font, Extension
@@ -16,7 +16,7 @@ struct ScriptSearchOptions {
     bool caseSensitive = false;
     bool ignoreComments = false;
     bool wholeWord = false;
-    quint32 scopes = (1u << 7) - 1;
+    quint32 scopes = (1u << 8) - 1;
     quint32 filters = (1u << 13) - 1;
 };
 
@@ -30,7 +30,7 @@ struct ScriptSearchSource {
     int step = -1;
     int actionIndex = -1;
     int argumentIndex = -1;
-    QString instanceId, macroName;
+    QString instanceId, macroName, extensionFile;
     int macroColumn = 1;
     bool code = true;
     bool literalString = false;
