@@ -39,6 +39,7 @@ bool ObjectDocument::load(const QString &path, QString &error)
     const QByteArray bytes = file.readAll(); QDomDocument xml;
     if (!xml.setContent(bytes, false, &error)) return false;
     if (xml.documentElement().tagName() != QStringLiteral("object")) { error = tr("Expected an object resource."); return false; }
+    ActionXml::normalizeCodeLineEndings(xml);
     QDomElement events = xml.documentElement().firstChildElement(QStringLiteral("events"));
     for (const QDomElement &event : ActionXml::elements(events, QStringLiteral("event"))) {
         if (event.firstChildElement(QStringLiteral("action")).isNull()) events.removeChild(event);

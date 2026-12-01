@@ -127,6 +127,7 @@ bool Project::renameResource(ResourceType type, const QString &path, const QStri
             if (node.isMissing && node.filePath != path) continue;
             QByteArray bytes; QDomDocument xml;
             if (!readRenameFile(node.filePath, bytes, error) || !xml.setContent(bytes, false, &error)) return false;
+            ActionXml::normalizeCodeLineEndings(xml);
             originals[node.filePath] = bytes; documents[node.filePath] = xml; documentTypes[node.filePath] = owner;
         }
     }

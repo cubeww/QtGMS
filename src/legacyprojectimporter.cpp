@@ -364,8 +364,10 @@ void LegacyProjectImporter::finishResources()
     m_references.clear();
     for (auto table = m_resources.begin(); table != m_resources.end(); ++table) {
         for (auto &resource : table.value()) {
-            if (!resource.name.isEmpty() && !resource.document.isNull())
+            if (!resource.name.isEmpty() && !resource.document.isNull()) {
+                ActionXml::normalizeCodeLineEndings(resource.document);
                 write(resource.path, resource.document.toByteArray(2));
+            }
             resource.document.clear();
         }
     }

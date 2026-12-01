@@ -32,6 +32,42 @@ void ActionXml::clearEditorIds(QDomElement root)
 }
 
 QString ActionXml::text(QDomElement parent, const QString &tag) { return parent.firstChildElement(tag).text(); }
+
+static void normalizeCodeText(QDomElement element)
+{
+    // Qt 5.6's DOM reader preserves physical CRLF as well as escaped CRs.
+    // A Windows checkout can therefore turn an old "&#xd;" + LF into CR CR LF.
+    static const QRegularExpression WindowsLineEnding(QStringLiteral("\r+\n"));
+    for (auto node = element.firstChild(); !node.isNull(); node = node.nextSibling()) {
+        if (!node.isText() && !node.isCDATASection()) continue;
+        QString code = node.nodeValue();
+        if (!code.contains(QLatin1Char('\r'))) continue;
+        code.replace(WindowsLineEnding, QStringLiteral("\n"));
+        code.replace(QLatin1Char('\r'), QLatin1Char('\n'));
+        node.setNodeValue(code);
+    }
+}
+
+static void normalizeActionCode(QDomElement action)
+{
+    normalizeCodeText(action.firstChildElement(QStringLiteral("codestring")));
+    if (ActionXml::text(action, QStringLiteral("kind")).toInt() == 7) {
+        const auto arguments = action.firstChildElement(QStringLiteral("arguments"));
+        const auto argument = arguments.firstChildElement(QStringLiteral("argument"));
+        normalizeCodeText(argument.firstChildElement(QStringLiteral("string")));
+    }
+}
+
+void ActionXml::normalizeCodeLineEndings(QDomDocument &xml)
+{
+    const auto root = xml.documentElement();
+    if (root.tagName() != QStringLiteral("object") && root.tagName() != QStringLiteral("timeline")
+        && root.tagName() != QStringLiteral("actions")) return;
+    const auto actions = root.elementsByTagName(QStringLiteral("action"));
+    for (int index = 0; index < actions.size(); ++index)
+        normalizeActionCode(actions.at(index).toElement());
+}
+
 QDomElement ActionXml::child(QDomElement parent, const QString &tag)
 {
     QDomElement result = parent.firstChildElement(tag);
@@ -79,6 +115,7 @@ QDomElement ActionXml::createAction(QDomDocument &xml, const LibraryAction &defi
         setText(item, QStringLiteral("kind"), QString::number(arg.kind));
         setText(item, tag, tag != QStringLiteral("string") && arg.defaultValue == QStringLiteral("-100") ? QStringLiteral("<undefined>") : arg.defaultValue);
     }
+    normalizeActionCode(action);
     return action;
 }
 QString ActionXml::actionText(QDomElement action, const ActionLibraryManager &libraries)

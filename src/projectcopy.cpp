@@ -67,6 +67,7 @@ bool Project::copyResource(ResourceType type, const QString &source, const QList
     if (xmlResource && (!xml.setContent(bytes, false, &error) || xml.documentElement().tagName() != tag)) {
         error = QObject::tr("Invalid %1 resource: %2\n%3").arg(tag, source, error); return false;
     }
+    ActionXml::normalizeCodeLineEndings(xml);
     QMap<QString, QString> copies;
     const QDir owner = QFileInfo(created.filePath).absoluteDir();
     auto copyAsset = [&](const QDir &from, const QString &reference, const QString &destination) {

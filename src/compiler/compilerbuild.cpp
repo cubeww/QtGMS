@@ -36,6 +36,7 @@ QDomDocument CompilerBuild::xml(const QString &path, QByteArray *sourceBytes)
     int line, column;
     if (!document.setContent(bytes, false, &error, &line, &column))
         throw CompileError(QStringLiteral("%1:%2:%3: %4").arg(path).arg(line).arg(column).arg(error));
+    ActionXml::normalizeCodeLineEndings(document);
     if (sourceBytes)
         *sourceBytes = bytes;
     return document;

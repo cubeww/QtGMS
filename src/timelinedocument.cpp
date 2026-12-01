@@ -51,6 +51,7 @@ bool TimelineDocument::load(const QString &path, QString &error)
     const QByteArray bytes = file.readAll(); if (file.error() != QFile::NoError) { error = file.errorString(); return false; }
     QDomDocument xml; if (!xml.setContent(bytes, false, &error)) return false;
     if (xml.documentElement().tagName() != QStringLiteral("timeline")) { error = tr("Expected a timeline resource."); return false; }
+    ActionXml::normalizeCodeLineEndings(xml);
     QDomElement root = xml.documentElement();
     for (const QDomElement &entry : ActionXml::elements(root, QStringLiteral("entry"))) {
         if (entry.firstChildElement(QStringLiteral("event")).firstChildElement(QStringLiteral("action")).isNull())

@@ -171,6 +171,7 @@ bool Project::removeResource(ResourceType type, const QString &path, QString &er
         if (!xmlTypes.contains(node.type) || !QFileInfo::exists(node.filePath)) continue;
         QByteArray bytes; QDomDocument xml;
         if (!readRemovalFile(node.filePath, bytes, error) || !xml.setContent(bytes, false, &error)) return false;
+        ActionXml::normalizeCodeLineEndings(xml);
         originals[node.filePath] = bytes; documents[node.filePath] = xml; documentTypes[node.filePath] = node.type;
     }
     for (const auto &configuration : m_configurations) {

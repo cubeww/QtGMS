@@ -182,6 +182,7 @@ void ActionEditorPanel::pasteActions()
     QDomDocument xml = m_xml.cloneNode(true).toDocument(); QDomElement event = xml.documentElement(); if (event.isNull()) return;
     QDomDocument clipboard; const QByteArray bytes = QApplication::clipboard()->mimeData()->data(ActionsMime);
     if (bytes.size() > 16 * 1024 * 1024 || !clipboard.setContent(bytes) || clipboard.documentElement().tagName() != QStringLiteral("actions")) return;
+    ActionXml::normalizeCodeLineEndings(clipboard);
     ActionXml::clearEditorIds(clipboard.documentElement());
     const auto actions = ActionXml::elements(event, QStringLiteral("action")); const int before = m_actions->currentRow() < 0 ? actions.size() : m_actions->currentRow() + 1;
     for (QDomElement action : ActionXml::elements(clipboard.documentElement(), QStringLiteral("action"))) {

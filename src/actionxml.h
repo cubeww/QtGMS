@@ -9,6 +9,7 @@ class ActionXml
 public:
     static QString text(QDomElement parent, const QString &tag);
     static void setText(QDomElement parent, const QString &tag, const QString &value);
+    static void normalizeCodeLineEndings(QDomDocument &xml);
     static QDomElement child(QDomElement parent, const QString &tag);
     static QList<QDomElement> elements(QDomElement parent, const QString &tag);
     static QList<ResourceNode> resourceList(const Project &project, ResourceType type);
